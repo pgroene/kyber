@@ -1,0 +1,197 @@
+"""Behaviour checks for a generated automation, run in a Home Assistant test instance.
+
+A scenario sets the house into a situation, loads the automation, changes
+something (a state, or the clock) and compares the end state of the expected
+entities with the accepted outcomes. Service calls are recorded, not executed:
+the end state is derived from the start state plus the calls, so an automation
+that does nothing only passes when "nothing" is an accepted outcome.
+
+Scenario format (one entry of a case's ``scenarios`` list)::
+
+    name: mode Off -> Auto in a heating block
+    given:                       # on top of the case's home states
+      input_select.heating_mode: "Off"
+      schedule.heating: {state: "on", attributes: {mode: Auto}}
+      climate.thermostat: {state: "off"}
+    when:                        # steps after the automation is loaded
+      - set: {input_select.heating_mode: Auto}
+      - wait: 125                # seconds; fires the time change
+    expect:                      # entity -> list of accepted outcomes
+      climate.thermostat:
+        - {state: heat, temperature: 20.5}
+
+Outcome keys are compared with the simulated end state: ``state`` plus any
+attribute the services set (``temperature``, ``brightness_pct``, ``position``).
+Numbers match within 0.01.
+"""
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, field
+from datetime import timedelta
+from typing import Any
+
+from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
+
+REJECTED = "rejected"
+_SERVICE_RE = re.compile(r'"(?:action|service)":\s*"([a-z_]+)\.([a-z0-9_]+)"')
+
+
+@dataclass
+class ScenarioResult:
+    name: str
+    passed: bool
+    end_states: dict[str, Any] = field(default_factory=dict)
+    calls: list[tuple[str, dict]] = field(default_factory=list)
+    problem: str = ""
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"name": self.name, "passed": self.passed, "end_states": self.end_states,
+                "calls": self.calls, "problem": self.problem}
+
+
+def _split(value: Any) -> tuple[str, dict]:
+    if isinstance(value, dict):
+        return str(value.get("state")), dict(value.get("attributes") or {})
+    return str(value), {}
+
+
+def set_states(hass: HomeAssistant, states: dict[str, Any]) -> None:
+    """Set entity states; a value is a state string or {state, attributes}."""
+    for entity_id, value in (states or {}).items():
+        state, attrs = _split(value)
+        hass.states.async_set(entity_id, state, attrs)
+
+
+def _targets(call_data: dict) -> list[str]:
+    target = call_data.get("entity_id")
+    if target is None:
+        return []
+    return [target] if isinstance(target, str) else list(target)
+
+
+def _apply(domain: str, service: str, data: dict, current: dict) -> dict:
+    """The entity's simulated state after one service call (``current`` is not changed)."""
+    out = dict(current)
+    if domain == "climate":
+        if service == "set_hvac_mode":
+            out["state"] = data.get("hvac_mode")
+        elif service == "set_temperature":
+            try:
+                out["temperature"] = float(data.get("temperature"))
+            except (TypeError, ValueError):
+                return {"state": REJECTED}
+            if "hvac_mode" in data:
+                out["state"] = data["hvac_mode"]
+        elif service == "turn_off":
+            out["state"] = "off"
+        elif service == "turn_on":
+            out["state"] = out.get("hvac_mode_on", "on")
+        return out
+    if domain == "light":
+        if service == "turn_off":
+            out["state"] = "off"
+        elif service == "turn_on":
+            out["state"] = "on"
+            if "brightness_pct" in data:
+                out["brightness_pct"] = float(data["brightness_pct"])
+            elif "brightness" in data:
+                out["brightness_pct"] = round(float(data["brightness"]) / 255 * 100, 1)
+        elif service == "toggle":
+            out["state"] = "off" if out.get("state") == "on" else "on"
+        return out
+    if domain == "cover":
+        mapping = {"open_cover": "open", "close_cover": "closed"}
+        if service in mapping:
+            out["state"] = mapping[service]
+        elif service == "set_cover_position":
+            out["position"] = float(data.get("position"))
+            out["state"] = "closed" if out["position"] == 0 else "open"
+        return out
+    if service in ("turn_on", "turn_off"):
+        out["state"] = service[5:]
+    elif service == "toggle":
+        out["state"] = "off" if out.get("state") == "on" else "on"
+    else:
+        out.setdefault("services", []).append(f"{domain}.{service}")
+    return out
+
+
+def _matches(end: dict, outcome: dict) -> bool:
+    for key, want in outcome.items():
+        have = end.get(key)
+        if isinstance(want, (int, float)) and not isinstance(want, bool):
+            try:
+                if abs(float(have) - float(want)) > 0.01:
+                    return False
+            except (TypeError, ValueError):
+                return False
+        elif str(have) != str(want):
+            return False
+    return True
+
+
+async def run_scenario(
+    hass: HomeAssistant, automation: dict, scenario: dict, home_states: dict | None = None,
+) -> ScenarioResult:
+    """Load ``automation`` into a fresh hass and play ``scenario``; one scenario per hass."""
+    from pytest_homeassistant_custom_component.common import (
+        async_fire_time_changed,
+    )
+
+    name = scenario.get("name", "scenario")
+    set_states(hass, home_states or {})
+    set_states(hass, scenario.get("given") or {})
+    expect: dict[str, list[dict]] = scenario.get("expect") or {}
+
+    calls: list[tuple[str, dict]] = []
+
+    async def record(call: ServiceCall) -> None:
+        calls.append((f"{call.domain}.{call.service}", dict(call.data)))
+
+    wanted = {m.groups() for m in _SERVICE_RE.finditer(json.dumps(automation, default=str))}
+    for domain in {e.split(".", 1)[0] for e in expect}:
+        for service in ("turn_on", "turn_off", "toggle", "set_hvac_mode", "set_temperature",
+                        "open_cover", "close_cover", "set_cover_position"):
+            wanted.add((domain, service))
+    for domain, service in wanted:
+        if not hass.services.has_service(domain, service):
+            hass.services.async_register(domain, service, record)
+
+    config = {"id": "kyber_eval", **{k: v for k, v in automation.items() if k != "id"}}
+    if not await async_setup_component(hass, "automation", {"automation": [config]}):
+        return ScenarioResult(name, False, problem="automation integration did not set up")
+    await hass.async_block_till_done()
+    # An invalid automation still gets an entity, but "unavailable".
+    loaded = [hass.states.get(e) for e in hass.states.async_entity_ids("automation")]
+    if not loaded or all(st is None or st.state == "unavailable" for st in loaded):
+        return ScenarioResult(name, False, problem="Home Assistant rejected the automation")
+    start = {}
+    for entity_id in expect:
+        st = hass.states.get(entity_id)
+        start[entity_id] = {"state": st.state if st else None, **(dict(st.attributes) if st else {})}
+    calls.clear()  # only what the steps cause counts
+
+    for step in scenario.get("when") or []:
+        if "set" in step:
+            set_states(hass, step["set"])
+        if "wait" in step:
+            async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=float(step["wait"])))
+        await hass.async_block_till_done()
+
+    end: dict[str, dict] = {e: dict(s) for e, s in start.items()}
+    for svc, data in calls:
+        domain, service = svc.split(".", 1)
+        for entity_id in _targets(data):
+            if entity_id in end:
+                end[entity_id] = _apply(domain, service, data, end[entity_id])
+    passed = all(any(_matches(end[e], o) for o in outcomes) for e, outcomes in expect.items())
+    return ScenarioResult(name, passed, {e: _short(s) for e, s in end.items()}, calls)
+
+
+def _short(state: dict) -> dict:
+    keep = ("state", "temperature", "brightness_pct", "position", "services")
+    return {k: v for k, v in state.items() if k in keep}

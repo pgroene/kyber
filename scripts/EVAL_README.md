@@ -1,5 +1,9 @@
 # Kyber Prompt Eval Harness
 
+> To run Kyber's current code (prompt building, tools, automation check)
+> against any OpenAI-compatible or Anthropic model and grade the behaviour of
+> proposed automations, use `scripts/kyber_eval/` instead (see its README).
+
 Offline eval loop that runs test scenarios against a **local Ollama model** — no live HA needed.
 Each run scores the model, identifies failures, and asks the LLM to propose a prompt fix.
 After N iterations you see a score-per-scenario-per-run table.
