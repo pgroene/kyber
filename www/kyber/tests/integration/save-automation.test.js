@@ -191,7 +191,7 @@ describe("save button label", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("shows 'Save automation' when opening an automation", async () => {
+  it("labels the button 'Save' with 'Save automation' as tooltip when opening an automation", async () => {
     const { element, hass } = makePanel({
       states: { "automation.sunup": { attributes: { id: "sunup", friendly_name: "Sunup" } } },
     });
@@ -199,12 +199,13 @@ describe("save button label", () => {
     hass.callApi.mockResolvedValue({ alias: "sunup", mode: "single" });
     await element._openEditor("automation.sunup");
     const btn = element.shadowRoot.getElementById("btn-save");
-    expect(btn.textContent).toBe("Save automation");
+    expect(btn.textContent).toBe("Save");
+    expect(btn.title).toBe("Save automation");
     const breadcrumb = element.shadowRoot.getElementById("editor-context-label");
     expect(breadcrumb.textContent).toBe("automation > Sunup");
   });
 
-  it("shows 'Save script' when opening a script", async () => {
+  it("labels the button 'Save' with 'Save script' as tooltip when opening a script", async () => {
     const { element, hass } = makePanel({
       states: { "script.my_script": { attributes: { id: "my_script", friendly_name: "My Script" } } },
     });
@@ -212,19 +213,21 @@ describe("save button label", () => {
     hass.callApi.mockResolvedValue({ alias: "my script", mode: "single" });
     await element._openEditor("script.my_script");
     const btn = element.shadowRoot.getElementById("btn-save");
-    expect(btn.textContent).toBe("Save script");
+    expect(btn.textContent).toBe("Save");
+    expect(btn.title).toBe("Save script");
     const breadcrumb = element.shadowRoot.getElementById("editor-context-label");
     expect(breadcrumb.textContent).toBe("script > My Script");
   });
 
-  it("shows 'Save dashboard' when opening a dashboard", async () => {
+  it("labels the button 'Save' with 'Save dashboard' as tooltip when opening a dashboard", async () => {
     const { element, hass } = makePanel();
     stubEditor(element);
     hass.callWS = vi.fn().mockResolvedValue([]);
     hass.callApi.mockResolvedValue({ views: [] });
     await element._openDashboard(null);
     const btn = element.shadowRoot.getElementById("btn-save");
-    expect(btn.textContent).toBe("Save dashboard");
+    expect(btn.textContent).toBe("Save");
+    expect(btn.title).toBe("Save dashboard");
     const breadcrumb = element.shadowRoot.getElementById("editor-context-label");
     expect(breadcrumb.textContent).toBe("dashboard > Overview (default)");
   });

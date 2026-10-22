@@ -97,12 +97,28 @@ export const STYLES = `
     border-radius: 4px;
   }
 
+  /* Editor head: first row of the editor pane, what is open and the close button */
+  .editor-head {
+    order: -1;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 6px 4px 10px;
+    border-bottom: 1px solid var(--border-color);
+    background: var(--sidebar-bg);
+    min-width: 0;
+  }
+
+  .editor-head > button { flex-shrink: 0; }
+
   /* Editor controls: last row of the editor pane, below diagram and YAML */
   .editor-bar {
     order: 1;
     flex: 0 0 auto;
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: 8px;
     padding: 6px 10px;
     border-top: 1px solid var(--border-color);
@@ -110,9 +126,9 @@ export const STYLES = `
     min-width: 0;
   }
 
-  /* One row: breadcrumb and status get shortened, the buttons keep their size */
+  /* Status on the left, shortened when needed; the buttons keep their size */
   .editor-bar button { flex-shrink: 0; }
-  .editor-bar .editor-status { flex: 0 1 auto; }
+  .editor-bar .editor-status { flex: 0 1 auto; margin-right: auto; max-width: none; }
 
   .editor-bar button {
     padding: 5px 12px;
@@ -473,6 +489,8 @@ export const STYLES = `
     z-index: 21;
     overflow: hidden;
   }
+  /* display:flex above overrides the browser's [hidden]{display:none} */
+  .entity-list-picker[hidden] { display: none; }
   .elp-header {
     display: flex;
     align-items: center;
@@ -1829,8 +1847,52 @@ export const STYLES = `
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    max-width: 320px;
   }
+
+  /* Restored draft: short badge, the full notice and "discard" in a popover */
+  .editor-draft { position: relative; flex-shrink: 0; align-self: stretch; display: flex; align-items: center; }
+  .editor-draft-badge {
+    background: color-mix(in srgb, var(--warning-color, #ffa600) 15%, transparent);
+    color: var(--warning-color, #ffa600);
+    border: 1px solid color-mix(in srgb, var(--warning-color, #ffa600) 50%, transparent);
+    border-radius: 10px;
+    padding: 1px 8px;
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .editor-draft-badge[hidden] { display: none; }
+  .editor-draft-pop {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 22;
+    width: max-content;
+    max-width: 320px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    background: var(--card-background-color, #2c2c2e);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.35);
+    font-size: 12px;
+    color: var(--primary-text-color);
+    white-space: normal;
+  }
+  .editor-draft-pop[hidden] { display: none; }
+  .btn-discard-draft {
+    background: transparent;
+    color: var(--warning-color, #ffa600);
+    border: 1px solid var(--warning-color, #ffa600);
+    border-radius: 4px;
+    padding: 3px 10px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .btn-discard-draft:hover { background: color-mix(in srgb, var(--warning-color, #ffa600) 15%, transparent); }
 
   .editor-title {
     flex: 1;
@@ -1858,7 +1920,6 @@ export const STYLES = `
   }
   .dashboard-select:focus { outline: 1px solid var(--accent); }
 
-  .btn-close-editor,
   .btn-edit-blueprint {
     background: transparent;
     color: var(--secondary-text-color, #aaa);
@@ -1867,6 +1928,17 @@ export const STYLES = `
     border-radius: 4px;
     cursor: pointer;
     font-size: 13px;
+  }
+
+  .btn-close-editor {
+    background: transparent;
+    color: var(--secondary-text-color, #aaa);
+    border: none;
+    padding: 2px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 16px;
+    line-height: 1.4;
   }
 
   .btn-close-editor:hover,

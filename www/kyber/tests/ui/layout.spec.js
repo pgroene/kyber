@@ -134,6 +134,56 @@ test.describe("Layout — one header, editor controls at the bottom", () => {
     await expect(page.locator("#btn-close-editor")).toBeVisible();
     await page.screenshot({ path: "screenshots/layout-editor-bar.png" });
   });
+
+  test("editor head is the first row: breadcrumb, draft badge, close at the right", async ({ page }) => {
+    await gotoRealEditorHarness(page);
+    await page.evaluate((config) => {
+      const panel = window.__panel;
+      const root = panel.shadowRoot;
+      const pane = root.getElementById("editor-container");
+      root.getElementById("app-container").classList.add("editor-open");
+      pane.classList.add("open");
+      if (!panel._editor) panel._initEditor(pane);
+      panel._editorMode = "automation";
+      panel._currentAutomationConfig = config;
+      panel._setEditorContextLabel("automation", "Kyber Radiator Automation Guest Room Upstairs");
+      panel._labelSaveButton("automation");
+      panel._setEditorContent("alias: Layout Test\ntrigger:\n  - platform: time\n    at: '08:00:00'\naction:\n  - service: light.turn_on\n");
+      panel._showYamlTab();
+      panel._setDraftBadge(true);
+    }, AUTOMATION);
+    await page.locator("#editor-draft-badge").click();
+    await expect(page.locator("#editor-draft-pop")).toBeVisible();
+    const m = await page.evaluate(() => {
+      const root = window.__panel.shadowRoot;
+      const box = (el) => el.getBoundingClientRect().toJSON();
+      const label = root.getElementById("editor-context-label");
+      return {
+        pane: box(root.getElementById("editor-container")),
+        head: box(root.querySelector(".editor-head")),
+        cm: box(root.querySelector(".cm-editor")),
+        close: box(root.getElementById("btn-close-editor")),
+        badge: box(root.getElementById("editor-draft-badge")),
+        pop: box(root.getElementById("editor-draft-pop")),
+        labelCut: label.scrollWidth > label.clientWidth,
+        labelTitle: label.title,
+      };
+    });
+    expect(Math.abs(m.head.top - m.pane.top)).toBeLessThanOrEqual(2);
+    expect(m.cm.top).toBeGreaterThanOrEqual(m.head.bottom - 1);
+    expect(m.pane.right - m.close.right).toBeLessThanOrEqual(10);
+    expect(m.close.top).toBeGreaterThanOrEqual(m.head.top);
+    expect(m.close.bottom).toBeLessThanOrEqual(m.head.bottom);
+    expect(m.badge.top).toBeGreaterThanOrEqual(m.head.top);
+    // The popover opens below the head and stays inside the editor pane
+    expect(m.pop.top).toBeGreaterThanOrEqual(m.head.bottom);
+    expect(m.pop.right).toBeLessThanOrEqual(m.pane.right);
+    if (m.labelCut) expect(m.labelTitle).toContain("Upstairs");
+    await expect(page.locator("#btn-save")).toHaveText("Save");
+    // The add-entity picker stays out of sight until the cursor asks for it
+    await expect(page.locator("#entity-list-picker")).toBeHidden();
+    await page.screenshot({ path: "screenshots/layout-editor-head.png" });
+  });
 });
 
 test.describe("Layout — independent scroll areas", () => {

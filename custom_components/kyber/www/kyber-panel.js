@@ -32,15 +32,15 @@ import {
 // ---------------------------------------------------------------------------
 // Styles
 // ---------------------------------------------------------------------------
-import { STYLES } from "./src/styles.js?v=224";
-import { getT } from "./src/i18n.js?v=19";
+import { STYLES } from "./src/styles.js?v=225";
+import { getT } from "./src/i18n.js?v=21";
 import { UtilsMixin } from "./src/utils-mixin.js?v=105";
 import { SessionMixin } from "./src/session-mixin.js?v=94";
 import { KnowledgeMixin } from "./src/knowledge-mixin.js?v=91";
 import { DebugMixin } from "./src/debug-mixin.js?v=117";
 import { SlashMixin } from "./src/slash-commands-mixin.js?v=101";
-import { EditorMixin } from "./src/editor-mixin.js?v=222";
-import { AIMixin } from "./src/ai-mixin.js?v=131";
+import { EditorMixin } from "./src/editor-mixin.js?v=223";
+import { AIMixin } from "./src/ai-mixin.js?v=132";
 import { PlanCardsMixin } from "./src/plan-cards-mixin.js?v=124";
 import { PromptInputMixin } from "./src/prompt-input-mixin.js?v=1";
 
@@ -237,16 +237,25 @@ class KyberPanel extends PromptInputMixin(AIMixin(PlanCardsMixin(SlashMixin(Edit
         </div>
         <div class="sim-pane" id="sim-pane" hidden></div>
         <div class="editor-pane" id="editor-container">
-          <div class="editor-bar">
+          <div class="editor-head">
             <span class="editor-context-label" id="editor-context-label"></span>
+            <span class="editor-draft">
+              <button class="editor-draft-badge" id="editor-draft-badge" hidden title="${t("ed_draft_restored")}">${t("ed_draft_badge")}</button>
+              <div class="editor-draft-pop" id="editor-draft-pop" hidden>
+                <div>${t("ed_draft_restored")}</div>
+                <button class="btn-discard-draft" id="btn-discard-draft">${t("ed_draft_discard")}</button>
+              </div>
+            </span>
             <span class="editor-title" id="editor-title">
               <select id="dashboard-select" class="dashboard-select" style="display:none"></select>
             </span>
+            <button class="btn-close-editor" id="btn-close-editor" title="${t("btn_close_editor")}" aria-label="${t("btn_close_editor")}">✕</button>
+          </div>
+          <div class="editor-bar">
             <span class="status-chip editor-status" id="editor-status" role="status"></span>
             <button class="btn-edit-blueprint" id="btn-edit-blueprint" style="display:none" title="${t("panel_edit_blueprint_title")}">${t("panel_edit_blueprint")}</button>
             <button class="editor-tab-btn" id="btn-tab-test" title="${t("panel_test_title")}">${t("panel_test")}</button>
             <button class="btn-save" id="btn-save" disabled>${this._t("btn_save")}</button>
-            <button class="btn-close-editor" id="btn-close-editor">${this._t("btn_close_editor")}</button>
           </div>
         </div>
         <div class="memory-popover" id="memory-popover" hidden>
@@ -359,6 +368,14 @@ class KyberPanel extends PromptInputMixin(AIMixin(PlanCardsMixin(SlashMixin(Edit
 
     shadow.getElementById("btn-close-editor").addEventListener("click", () => {
       this._closeEditor();
+    });
+
+    shadow.getElementById("editor-draft-badge").addEventListener("click", () => {
+      this._toggleDraftPopover();
+    });
+
+    shadow.getElementById("btn-discard-draft").addEventListener("click", () => {
+      this._discardEditorDraft();
     });
 
     shadow.getElementById("btn-tab-test").addEventListener("click", () => {

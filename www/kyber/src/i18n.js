@@ -22,7 +22,7 @@ export const EN = {
 
   // Editor toolbar
   btn_save:           "Save",
-  btn_close_editor:   "✕ Close editor",
+  btn_close_editor:   "Close editor",
 
   // Chat input
   placeholder:        "Ask me anything about your smart home… (type / for commands)",
@@ -751,6 +751,8 @@ export const EN = {
   ed_error_loading: "Error loading: {msg}",
   ed_saved_check: "Saved ✓",
   ed_draft_restored: "Restored unsaved draft — review and save to apply",
+  ed_draft_badge: "⚠ Draft",
+  ed_draft_discard: "Discard draft",
 
   // Slash commands (slash-commands-mixin)
   sc_help_autopilot: "Toggle auto-execution of AI proposals",
@@ -889,7 +891,7 @@ export const EN = {
   // Panel, knowledge, utils, sessions
   panel_icon_alt: "Kyber icon",
   panel_edit_blueprint_title: "Open this automation's blueprint for editing",
-  panel_edit_blueprint: "📋 Edit blueprint",
+  panel_edit_blueprint: "📋 Blueprint",
   panel_test_title: "Toggle simulator",
   panel_test: "🧪 Test",
   panel_context_badge_title: "Entities and automations loaded into AI context",
@@ -1094,7 +1096,7 @@ export const NL = {
 
   // Editor toolbar
   btn_save:           "Opslaan",
-  btn_close_editor:   "✕ Editor sluiten",
+  btn_close_editor:   "Editor sluiten",
 
   // Chat input
   placeholder:        "Stel me alles over je slimme thuis… (typ / voor opdrachten)",
@@ -1822,6 +1824,8 @@ export const NL = {
   ed_error_loading: "Fout bij laden: {msg}",
   ed_saved_check: "Opgeslagen ✓",
   ed_draft_restored: "Niet-opgeslagen concept hersteld — controleer en sla op om toe te passen",
+  ed_draft_badge: "⚠ Concept",
+  ed_draft_discard: "Concept verwerpen",
 
   // Slash commands (slash-commands-mixin)
   sc_help_autopilot: "Automatisch uitvoeren van AI-voorstellen aan/uit",
@@ -1960,7 +1964,7 @@ export const NL = {
   // Panel, knowledge, utils, sessions
   panel_icon_alt: "Kyber-pictogram",
   panel_edit_blueprint_title: "Open de blueprint van deze automatisering om te bewerken",
-  panel_edit_blueprint: "📋 Blueprint bewerken",
+  panel_edit_blueprint: "📋 Blueprint",
   panel_test_title: "Simulator aan/uit",
   panel_test: "🧪 Test",
   panel_context_badge_title: "Entiteiten en automatiseringen die in de AI-context zijn geladen",
@@ -2165,7 +2169,7 @@ export const DE = {
 
   // Editor toolbar
   btn_save:           "Speichern",
-  btn_close_editor:   "✕ Editor schließen",
+  btn_close_editor:   "Editor schließen",
 
   // Chat input
   placeholder:        "Frag mich alles über dein Smart Home … (/ für Befehle eingeben)",
@@ -2893,6 +2897,8 @@ export const DE = {
   ed_error_loading: "Fehler beim Laden: {msg}",
   ed_saved_check: "Gespeichert ✓",
   ed_draft_restored: "Ungespeicherter Entwurf wiederhergestellt – prüfen und speichern, um ihn zu übernehmen",
+  ed_draft_badge: "⚠ Entwurf",
+  ed_draft_discard: "Entwurf verwerfen",
 
   // Slash commands (slash-commands-mixin)
   sc_help_autopilot: "Automatische Ausführung von KI-Vorschlägen umschalten",
@@ -3031,7 +3037,7 @@ export const DE = {
   // Panel, knowledge, utils, sessions
   panel_icon_alt: "Kyber-Symbol",
   panel_edit_blueprint_title: "Blueprint dieser Automatisierung zum Bearbeiten öffnen",
-  panel_edit_blueprint: "📋 Blueprint bearbeiten",
+  panel_edit_blueprint: "📋 Blueprint",
   panel_test_title: "Simulator ein-/ausblenden",
   panel_test: "🧪 Test",
   panel_context_badge_title: "In den KI-Kontext geladene Entitäten und Automatisierungen",

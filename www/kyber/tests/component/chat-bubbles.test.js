@@ -37,8 +37,12 @@ describe("panel branding", () => {
     const { element } = makePanel();
     const pane = element.shadowRoot.getElementById("editor-container");
     const toolbar = element.shadowRoot.querySelector(".toolbar");
-    for (const id of ["editor-context-label", "editor-status", "btn-tab-test", "btn-save", "btn-close-editor"]) {
+    for (const id of ["editor-status", "btn-tab-test", "btn-save"]) {
       expect(pane.querySelector(`.editor-bar #${id}`), id).not.toBeNull();
+      expect(toolbar.querySelector(`#${id}`), id).toBeNull();
+    }
+    for (const id of ["editor-context-label", "editor-draft-badge", "btn-close-editor"]) {
+      expect(pane.querySelector(`.editor-head #${id}`), id).not.toBeNull();
       expect(toolbar.querySelector(`#${id}`), id).toBeNull();
     }
   });
