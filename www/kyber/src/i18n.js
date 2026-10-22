@@ -14,7 +14,6 @@
 // ── English (default) ────────────────────────────────────────────────────────
 export const EN = {
   // Sidebar / header
-  brand:              "Kyber Assistant",
   memory_badge_title: "Memory facts — click to preview recalled facts",
   update_badge:       "Update",
   autopilot_badge:    "⚡ Autopilot",
@@ -162,12 +161,10 @@ export const EN = {
   ai_autopilot_state_off: "OFF",
   ai_reset_title: "Reset chat",
   ai_reset_detail: "This will clear all messages and start a fresh conversation.",
-  ai_status_asking: "Asking AI…",
   ai_request_timeout: "Request timed out ({sec}s). The AI may be busy or slow — try again, or raise \"Chat timeout\" in the Kyber integration options.",
   ai_rate_limited_wait: "⏳ Too many requests — please wait {sec}s",
   ai_rate_limited: "Too many requests",
   ai_alias_remembered: "💡 Remembered: {alias}",
-  ai_status_done: "Done",
   ai_request_cancelled: "Request cancelled.",
   ai_azure_rate_limit: "⏳ Azure rate limit — too many requests. Please wait a moment and try again.",
   ai_error_msg: "Error: {msg}",
@@ -754,7 +751,6 @@ export const EN = {
   ed_error_loading: "Error loading: {msg}",
   ed_saved_check: "Saved ✓",
   ed_draft_restored: "Restored unsaved draft — review and save to apply",
-  ed_proposal_loaded: "Proposal loaded, not saved yet – review and save to apply",
 
   // Slash commands (slash-commands-mixin)
   sc_help_autopilot: "Toggle auto-execution of AI proposals",
@@ -1090,7 +1086,6 @@ export const EN = {
 // ── Dutch (nl) ───────────────────────────────────────────────────────────────
 export const NL = {
   // Sidebar / header
-  brand:              "Kyber Assistent",
   memory_badge_title: "Geheugenfeiten — klik om herinnerde feiten te bekijken",
   update_badge:       "Update",
   autopilot_badge:    "⚡ Autopilot",
@@ -1237,12 +1232,10 @@ export const NL = {
   ai_autopilot_state_off: "UIT",
   ai_reset_title: "Chat resetten",
   ai_reset_detail: "Hiermee worden alle berichten gewist en begint een nieuw gesprek.",
-  ai_status_asking: "AI vragen…",
   ai_request_timeout: "Verzoek verlopen ({sec}s). De AI is mogelijk bezet of traag — probeer het opnieuw of verhoog \"Chat timeout\" in de opties van de Kyber-integratie.",
   ai_rate_limited_wait: "⏳ Te veel verzoeken — wacht {sec}s",
   ai_rate_limited: "Te veel verzoeken",
   ai_alias_remembered: "💡 Onthouden: {alias}",
-  ai_status_done: "Klaar",
   ai_request_cancelled: "Verzoek geannuleerd.",
   ai_azure_rate_limit: "⏳ Azure-limiet bereikt — te veel verzoeken. Wacht even en probeer het opnieuw.",
   ai_error_msg: "Fout: {msg}",
@@ -1829,7 +1822,6 @@ export const NL = {
   ed_error_loading: "Fout bij laden: {msg}",
   ed_saved_check: "Opgeslagen ✓",
   ed_draft_restored: "Niet-opgeslagen concept hersteld — controleer en sla op om toe te passen",
-  ed_proposal_loaded: "Voorstel geladen, nog niet opgeslagen – controleer en sla op om toe te passen",
 
   // Slash commands (slash-commands-mixin)
   sc_help_autopilot: "Automatisch uitvoeren van AI-voorstellen aan/uit",
@@ -2165,7 +2157,6 @@ export const NL = {
 // ── German (de) ──────────────────────────────────────────────────────────────
 export const DE = {
   // Sidebar / header
-  brand:              "Kyber Assistent",
   memory_badge_title: "Erinnerungsfakten – klicken, um abgerufene Fakten anzuzeigen",
   update_badge:       "Update",
   autopilot_badge:    "⚡ Autopilot",
@@ -2312,12 +2303,10 @@ export const DE = {
   ai_autopilot_state_off: "AUS",
   ai_reset_title: "Chat zurücksetzen",
   ai_reset_detail: "Dadurch werden alle Nachrichten gelöscht und ein neues Gespräch beginnt.",
-  ai_status_asking: "KI wird gefragt …",
   ai_request_timeout: "Zeitüberschreitung der Anfrage ({sec} s). Die KI ist eventuell ausgelastet oder langsam. Versuche es erneut oder erhöhe „Chat-Zeitlimit“ in den Optionen der Kyber-Integration.",
   ai_rate_limited_wait: "⏳ Zu viele Anfragen – bitte {sec} s warten",
   ai_rate_limited: "Zu viele Anfragen",
   ai_alias_remembered: "💡 Gemerkt: {alias}",
-  ai_status_done: "Fertig",
   ai_request_cancelled: "Anfrage abgebrochen.",
   ai_azure_rate_limit: "⏳ Azure-Ratenbegrenzung: zu viele Anfragen. Bitte kurz warten und erneut versuchen.",
   ai_error_msg: "Fehler: {msg}",
@@ -2904,7 +2893,6 @@ export const DE = {
   ed_error_loading: "Fehler beim Laden: {msg}",
   ed_saved_check: "Gespeichert ✓",
   ed_draft_restored: "Ungespeicherter Entwurf wiederhergestellt – prüfen und speichern, um ihn zu übernehmen",
-  ed_proposal_loaded: "Vorschlag geladen, noch nicht gespeichert – prüfen und speichern, um ihn zu übernehmen",
 
   // Slash commands (slash-commands-mixin)
   sc_help_autopilot: "Automatische Ausführung von KI-Vorschlägen umschalten",

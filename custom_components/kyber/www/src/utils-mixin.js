@@ -12,16 +12,34 @@ export const UtilsMixin = (Base) => class extends Base {
     return String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
   }
 
+  // Panel-wide status (header). Editor messages go to _setEditorStatus.
   _setStatus(message, type = "") {
-    const bar = this.shadowRoot.getElementById("status-bar");
-    if (!bar) return;
-    const txt = bar.querySelector("#status-text");
-    if (txt) {
-      txt.textContent = message;
-    } else {
-      bar.textContent = message;
-    }
-    bar.className = `status-bar ${type}`;
+    this._showStatusChip("header-status", message, type);
+  }
+
+  // Status of the open editor, shown in the editor bar.
+  _setEditorStatus(message, type = "") {
+    this._showStatusChip("editor-status", message, type);
+  }
+
+  // Info and success fade out; errors and warnings stay until the next message.
+  _showStatusChip(id, message, type) {
+    const chip = this.shadowRoot?.getElementById(id);
+    if (!chip) return;
+    this._statusTimers = this._statusTimers || {};
+    clearTimeout(this._statusTimers[id]);
+    chip.textContent = message || "";
+    chip.title = message || "";
+    chip.className = `status-chip ${id} ${type}`.trim();
+    if (!message || type === "error" || type === "warning") return;
+    this._statusTimers[id] = setTimeout(() => {
+      chip.classList.add("fading");
+      this._statusTimers[id] = setTimeout(() => {
+        chip.textContent = "";
+        chip.title = "";
+        chip.className = `status-chip ${id}`;
+      }, 400);
+    }, 5000);
   }
 
   _showToolLog(toolLog) {

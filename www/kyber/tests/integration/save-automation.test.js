@@ -108,7 +108,7 @@ describe("_saveAutomation", () => {
   it("shows success status after saving", async () => {
     const { element } = setupWithEditor();
     await element._saveAutomation();
-    const bar = element.shadowRoot.getElementById("status-bar");
+    const bar = element.shadowRoot.getElementById("editor-status");
     expect(bar.textContent).toContain("Saved");
   });
 
@@ -116,7 +116,7 @@ describe("_saveAutomation", () => {
     fetch.mockResolvedValue({ ok: false, status: 400, text: async () => "Invalid YAML" });
     const { element } = setupWithEditor("invalid: [unclosed");
     await element._saveAutomation();
-    const bar = element.shadowRoot.getElementById("status-bar");
+    const bar = element.shadowRoot.getElementById("editor-status");
     expect(bar.textContent).toContain("Save failed");
     const saveBtn = element.shadowRoot.getElementById("btn-save");
     expect(saveBtn.disabled).toBe(false);
@@ -139,7 +139,7 @@ describe("_saveAutomation", () => {
     }));
     const { element } = setupWithEditor();
     await element._saveAutomation();
-    const bar = element.shadowRoot.getElementById("status-bar");
+    const bar = element.shadowRoot.getElementById("editor-status");
     expect(bar.textContent).toContain("Save failed");
     expect(bar.textContent).toContain("Invalid automation config");
     expect(bar.textContent).not.toContain("undefined");
@@ -158,7 +158,7 @@ describe("_saveAutomation", () => {
     }));
     const { element } = setupWithEditor();
     await element._saveAutomation();
-    const bar = element.shadowRoot.getElementById("status-bar");
+    const bar = element.shadowRoot.getElementById("editor-status");
     expect(bar.textContent).toContain("Save failed");
     expect(bar.textContent).toContain("500");
     expect(bar.textContent).not.toContain("undefined");

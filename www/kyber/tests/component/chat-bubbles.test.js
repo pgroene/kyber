@@ -15,15 +15,37 @@
 import { makePanel } from "../helpers.js";
 
 describe("panel branding", () => {
-  it("renders the Kyber icon in both header and sidebar", () => {
+  it("renders the Kyber icon once, in the single header row", () => {
     const { element } = makePanel();
     const headerIcon = element.shadowRoot.getElementById("kyber-header-icon");
-    const sidebarIcon = element.shadowRoot.getElementById("kyber-sidebar-icon");
 
     expect(headerIcon).not.toBeNull();
-    expect(sidebarIcon).not.toBeNull();
     expect(headerIcon.getAttribute("src")).toContain("icon.png");
-    expect(sidebarIcon.getAttribute("src")).toContain("icon.png");
+    expect(element.shadowRoot.querySelectorAll(".brand-icon")).toHaveLength(1);
+    expect(element.shadowRoot.querySelector(".sidebar-brand")).toBeNull();
+  });
+
+  it("puts the badges into the header, not into the chat pane", () => {
+    const { element } = makePanel();
+    const toolbar = element.shadowRoot.querySelector(".toolbar");
+    for (const id of ["memory-badge", "token-badge", "autopilot-badge", "btn-clear-history", "btn-debug"]) {
+      expect(toolbar.querySelector(`#${id}`), id).not.toBeNull();
+    }
+  });
+
+  it("puts the editor controls into the editor pane, not into the header", () => {
+    const { element } = makePanel();
+    const pane = element.shadowRoot.getElementById("editor-container");
+    const toolbar = element.shadowRoot.querySelector(".toolbar");
+    for (const id of ["editor-context-label", "editor-status", "btn-tab-test", "btn-save", "btn-close-editor"]) {
+      expect(pane.querySelector(`.editor-bar #${id}`), id).not.toBeNull();
+      expect(toolbar.querySelector(`#${id}`), id).toBeNull();
+    }
+  });
+
+  it("has no footer status bar", () => {
+    const { element } = makePanel();
+    expect(element.shadowRoot.getElementById("status-bar")).toBeNull();
   });
 });
 

@@ -4,7 +4,7 @@
  * Covers:
  *   - _appendMessage(text, type) — renders chat bubbles
  *   - _renderTextWithAdornments(text, onChoiceClick) — suggestion chips
- *   - _setStatus(message, type) — status bar updates
+ *   - _setStatus / _setEditorStatus — header and editor status chips
  *   - _escapeHTML(s) — HTML escaping (used in thinking bubbles)
  *   - _updateAutopilotBadge() — badge toggle
  */
@@ -93,26 +93,79 @@ describe("_renderTextWithAdornments", () => {
 // ---------------------------------------------------------------------------
 // _setStatus
 // ---------------------------------------------------------------------------
-describe("_setStatus", () => {
-  it("sets the text in the status bar", () => {
+describe("_setStatus / _setEditorStatus", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("_setStatus writes to the header chip, with the text as tooltip", () => {
     const { element } = makePanel();
     element._setStatus("Saving…");
-    const bar = element.shadowRoot.getElementById("status-bar");
-    expect(bar.textContent).toContain("Saving…");
+    const chip = element.shadowRoot.getElementById("header-status");
+    expect(chip.textContent).toBe("Saving…");
+    expect(chip.title).toBe("Saving…");
+    expect(element.shadowRoot.getElementById("editor-status").textContent).toBe("");
   });
 
-  it("adds type class to status bar", () => {
+  it("_setEditorStatus writes to the editor bar chip", () => {
+    const { element } = makePanel();
+    element._setEditorStatus("Saved ✓", "success");
+    const chip = element.shadowRoot.getElementById("editor-status");
+    expect(chip.textContent).toBe("Saved ✓");
+    expect(chip.className).toContain("success");
+    expect(element.shadowRoot.getElementById("header-status").textContent).toBe("");
+  });
+
+  it("drops the previous type class", () => {
     const { element } = makePanel();
     element._setStatus("Error occurred", "error");
-    const bar = element.shadowRoot.getElementById("status-bar");
-    expect(bar.className).toContain("error");
+    element._setStatus("OK");
+    const chip = element.shadowRoot.getElementById("header-status");
+    expect(chip.className).not.toContain("error");
+    expect(chip.className).toContain("status-chip");
   });
 
-  it("clears type class when no type provided", () => {
+  it("info and success messages fade out after a few seconds", () => {
+    vi.useFakeTimers();
     const { element } = makePanel();
-    element._setStatus("OK");
-    const bar = element.shadowRoot.getElementById("status-bar");
-    expect(bar.className).toContain("status-bar");
+    element._setEditorStatus("Saved ✓", "success");
+    const chip = element.shadowRoot.getElementById("editor-status");
+    vi.advanceTimersByTime(4900);
+    expect(chip.textContent).toBe("Saved ✓");
+    vi.advanceTimersByTime(600);
+    expect(chip.textContent).toBe("");
+    expect(chip.className).not.toContain("success");
+  });
+
+  it("errors and warnings stay until the next message", () => {
+    vi.useFakeTimers();
+    const { element } = makePanel();
+    element._setStatus("Boom", "error");
+    element._setEditorStatus("Draft restored", "warning");
+    vi.advanceTimersByTime(60000);
+    expect(element.shadowRoot.getElementById("header-status").textContent).toBe("Boom");
+    expect(element.shadowRoot.getElementById("editor-status").textContent).toBe("Draft restored");
+  });
+
+  it("a new message cancels the pending fade of the previous one", () => {
+    vi.useFakeTimers();
+    const { element } = makePanel();
+    element._setStatus("Loading…");
+    vi.advanceTimersByTime(4000);
+    element._setStatus("Failed", "error");
+    vi.advanceTimersByTime(60000);
+    expect(element.shadowRoot.getElementById("header-status").textContent).toBe("Failed");
+  });
+});
+
+describe("unsaved marker on the Save button", () => {
+  it("follows the _dirty flag", () => {
+    const { element } = makePanel();
+    const btn = element.shadowRoot.getElementById("btn-save");
+    expect(btn.classList.contains("dirty")).toBe(false);
+    element._dirty = true;
+    expect(btn.classList.contains("dirty")).toBe(true);
+    expect(element._dirty).toBe(true);
+    element._dirty = false;
+    expect(btn.classList.contains("dirty")).toBe(false);
   });
 });
 

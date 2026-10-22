@@ -1645,8 +1645,9 @@ export const PlanCardsMixin = (Base) => class extends Base {
     const entityId = target.entityId || `automation.${target.newConfigId}`;
     await this._openEditor(entityId, target);
     // The editor's change listener marks the draft dirty and enables Save
+    // The card says it is an unsaved draft; drop the editor's "Loaded" message
     this._setEditorContent(this._configToYaml(workingConfig));
-    this._setStatus(t("ed_proposal_loaded"), "warning");
+    this._setEditorStatus("");
     const applyBtn = card.querySelector(".ae-btn-apply");
     applyBtn.disabled = true;
     applyBtn.title = t("ae_in_editor");

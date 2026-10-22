@@ -32,16 +32,16 @@ import {
 // ---------------------------------------------------------------------------
 // Styles
 // ---------------------------------------------------------------------------
-import { STYLES } from "./src/styles.js?v=220";
-import { getT } from "./src/i18n.js?v=12";
-import { UtilsMixin } from "./src/utils-mixin.js?v=103";
-import { SessionMixin } from "./src/session-mixin.js?v=91";
-import { KnowledgeMixin } from "./src/knowledge-mixin.js?v=90";
-import { DebugMixin } from "./src/debug-mixin.js?v=116";
-import { SlashMixin } from "./src/slash-commands-mixin.js?v=100";
-import { EditorMixin } from "./src/editor-mixin.js?v=219";
-import { AIMixin } from "./src/ai-mixin.js?v=126";
-import { PlanCardsMixin } from "./src/plan-cards-mixin.js?v=122";
+import { STYLES } from "./src/styles.js?v=224";
+import { getT } from "./src/i18n.js?v=19";
+import { UtilsMixin } from "./src/utils-mixin.js?v=105";
+import { SessionMixin } from "./src/session-mixin.js?v=94";
+import { KnowledgeMixin } from "./src/knowledge-mixin.js?v=91";
+import { DebugMixin } from "./src/debug-mixin.js?v=117";
+import { SlashMixin } from "./src/slash-commands-mixin.js?v=101";
+import { EditorMixin } from "./src/editor-mixin.js?v=222";
+import { AIMixin } from "./src/ai-mixin.js?v=131";
+import { PlanCardsMixin } from "./src/plan-cards-mixin.js?v=124";
 import { PromptInputMixin } from "./src/prompt-input-mixin.js?v=1";
 
 // ---------------------------------------------------------------------------
@@ -184,30 +184,19 @@ class KyberPanel extends PromptInputMixin(AIMixin(PlanCardsMixin(SlashMixin(Edit
             <img id="kyber-header-icon" class="brand-icon" src="/local/kyber/icon.png" alt="${t("panel_icon_alt")}">
             <span>Kyber</span>
           </h2>
-          <span class="editor-context-label editor-controls" id="editor-context-label"></span>
-          <span class="editor-title editor-controls" id="editor-title">
-            <select id="dashboard-select" class="dashboard-select" style="display:none"></select>
-          </span>
-          <button class="btn-save editor-controls" id="btn-save" disabled>${this._t("btn_save")}</button>
-          <button class="btn-edit-blueprint editor-controls" id="btn-edit-blueprint" style="display:none" title="${t("panel_edit_blueprint_title")}">${t("panel_edit_blueprint")}</button>
-          <button class="editor-tab-btn editor-controls" id="btn-tab-test" title="${t("panel_test_title")}">${t("panel_test")}</button>
-          <button class="btn-close-editor editor-controls" id="btn-close-editor">${this._t("btn_close_editor")}</button>
+          <span class="session-label" id="session-indicator"></span>
+          <span class="context-badge" id="context-badge" title="${t("panel_context_badge_title")}"></span>
+          <span class="narrator-progress" id="narrator-progress" hidden title="${t("panel_narrator_title")}"></span>
+          <button class="memory-badge" id="memory-badge" title="${this._t("memory_badge_title")}">🧠 <span id="memory-count">…</span></button>
+          <button class="token-badge" id="token-badge" title="${t("panel_token_badge_title")}">🪙 <span id="token-count">0</span></button>
+          <button class="history-badge" id="btn-history-toggle" title="${t("panel_history_toggle_title")}">${t("panel_history_toggle")}</button>
+          <button class="update-badge" id="update-badge" hidden title="${t("panel_update_badge_title")}">⬆️ <span id="update-badge-label">${this._t("update_badge")}</span></button>
+          <button class="autopilot-badge" id="autopilot-badge" title="${t("panel_autopilot_title")}">${this._t("autopilot_badge")}</button>
+          <span class="status-chip header-status" id="header-status" role="status"></span>
+          <button class="btn-clear-history" id="btn-clear-history" title="${this._t("btn_clear_history")}">${this._t("btn_clear_history")}</button>
+          <button class="btn-debug" id="btn-debug" title="${this._t("btn_debug_title")}">🐞</button>
         </div>
         <div class="chat-pane">
-          <div class="sidebar-brand">
-            <img id="kyber-sidebar-icon" class="brand-icon" src="/local/kyber/icon.png" alt="${t("panel_icon_alt")}">
-            <span>${this._t("brand")}</span>
-            <span class="session-label" id="session-indicator"></span>
-            <span class="context-badge" id="context-badge" title="${t("panel_context_badge_title")}"></span>
-            <span class="narrator-progress" id="narrator-progress" hidden title="${t("panel_narrator_title")}"></span>
-            <button class="memory-badge" id="memory-badge" title="${this._t("memory_badge_title")}">🧠 <span id="memory-count">…</span></button>
-            <button class="token-badge" id="token-badge" title="${t("panel_token_badge_title")}">🪙 <span id="token-count">0</span></button>
-            <button class="history-badge" id="btn-history-toggle" title="${t("panel_history_toggle_title")}">${t("panel_history_toggle")}</button>
-            <button class="update-badge" id="update-badge" hidden title="${t("panel_update_badge_title")}">⬆️ <span id="update-badge-label">${this._t("update_badge")}</span></button>
-            <button class="autopilot-badge" id="autopilot-badge" title="${t("panel_autopilot_title")}">${this._t("autopilot_badge")}</button>
-            <button class="btn-clear-history" id="btn-clear-history" title="${this._t("btn_clear_history")}">${this._t("btn_clear_history")}</button>
-            <button class="btn-debug" id="btn-debug" title="${this._t("btn_debug_title")}">🐞</button>
-          </div>
           <div id="warning-banner" class="warning-banner" style="display:none"><span id="warning-banner-text"></span><button id="warning-banner-close" title="${t("panel_dismiss")}">✕</button></div>
           <div id="explorer-banner" class="explorer-banner" style="display:none">🔍 <span id="explorer-banner-text">${this._t("exploring")}</span></div>
           <div id="chat-review-queue" class="chat-review-queue"></div>
@@ -248,9 +237,17 @@ class KyberPanel extends PromptInputMixin(AIMixin(PlanCardsMixin(SlashMixin(Edit
         </div>
         <div class="sim-pane" id="sim-pane" hidden></div>
         <div class="editor-pane" id="editor-container">
-        </div>
-        <div class="status-bar" id="status-bar">
-          <span id="status-text"></span>
+          <div class="editor-bar">
+            <span class="editor-context-label" id="editor-context-label"></span>
+            <span class="editor-title" id="editor-title">
+              <select id="dashboard-select" class="dashboard-select" style="display:none"></select>
+            </span>
+            <span class="status-chip editor-status" id="editor-status" role="status"></span>
+            <button class="btn-edit-blueprint" id="btn-edit-blueprint" style="display:none" title="${t("panel_edit_blueprint_title")}">${t("panel_edit_blueprint")}</button>
+            <button class="editor-tab-btn" id="btn-tab-test" title="${t("panel_test_title")}">${t("panel_test")}</button>
+            <button class="btn-save" id="btn-save" disabled>${this._t("btn_save")}</button>
+            <button class="btn-close-editor" id="btn-close-editor">${this._t("btn_close_editor")}</button>
+          </div>
         </div>
         <div class="memory-popover" id="memory-popover" hidden>
           <div class="memory-popover-header">${this._t("memory_popover_header")}</div>

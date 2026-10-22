@@ -214,7 +214,7 @@ Type a slash command in the prompt box:
 /autopilot off
 ```
 
-An **⚡ AUTOPILOT ON** badge pulses orange in the status bar whenever autopilot is active.
+An **⚡ AUTOPILOT ON** badge pulses orange in the header whenever autopilot is active.
 
 ![Autopilot badge active](images/13-autopilot-badge-active.png)
 

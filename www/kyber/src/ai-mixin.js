@@ -368,7 +368,8 @@ export const AIMixin = (Base) => class extends Base {
       this._addChatHistory("user", p);
       this._appendMessage(p, "user");
     }
-    this._setStatus(t("ai_status_asking"));
+    // The chat shows the turn itself; only drop a stale message from the last one
+    this._setStatus("");
     this._showThinking();
     const requestId = (crypto.randomUUID && crypto.randomUUID()) || (Date.now() + "-" + Math.random().toString(36).slice(2));
 
@@ -540,8 +541,6 @@ export const AIMixin = (Base) => class extends Base {
       if (data.tool_log && data.tool_log.length > 0) {
         this._showToolLog(data.tool_log);
       }
-
-      this._setStatus(t("ai_status_done"));
 
       // Update context badge with live entity/automation counts
       if (data.context_stats) {
@@ -1402,7 +1401,7 @@ export const AIMixin = (Base) => class extends Base {
         this._setEditorContent(block);
         applyBtn.disabled = true;
         applyBtn.textContent = t("ai_yaml_applied");
-        this._setStatus(this._editorMode === "dashboard"
+        this._setEditorStatus(this._editorMode === "dashboard"
           ? t("ai_yaml_applied_dashboard_status")
           : t("ai_yaml_applied_editor_status"));
       });

@@ -9,7 +9,7 @@
  * Debug pane spans all columns below chat and editor, with or without editor.
  */
 import { test, expect } from "@playwright/test";
-import { gotoHarness } from "./helpers.js";
+import { gotoHarness, gotoRealEditorHarness } from "./helpers.js";
 
 const AUTOMATION = {
   id: "layout_test",
@@ -27,7 +27,6 @@ async function openEditor(page, cfg = AUTOMATION) {
     panel._editorMode = "automation";
     panel.shadowRoot.getElementById("app-container").classList.add("editor-open");
     panel.shadowRoot.getElementById("editor-container").classList.add("open");
-    panel.shadowRoot.querySelectorAll(".editor-controls").forEach((el) => (el.style.display = "block"));
     panel._showYamlTab();
     const testBtn = panel.shadowRoot.getElementById("btn-tab-test");
     if (testBtn) testBtn.style.display = "";
@@ -82,6 +81,58 @@ test.describe("Layout — column order", () => {
     // Simulator right-edge must be >= editor right-edge
     expect(simBox.x + simBox.width).toBeGreaterThanOrEqual(editorBox.x + editorBox.width);
     await page.screenshot({ path: "screenshots/layout-sim-rightmost.png" });
+  });
+});
+
+test.describe("Layout — one header, editor controls at the bottom", () => {
+  test("chat and editor both start right below the single header", async ({ page }) => {
+    await gotoHarness(page);
+    await openEditor(page);
+    const m = await page.evaluate(() => {
+      const root = window.__panel.shadowRoot;
+      const rect = (el) => el.getBoundingClientRect();
+      return {
+        header: rect(root.querySelector(".toolbar")),
+        chat: rect(root.querySelector(".chat-pane")),
+        editor: rect(root.getElementById("editor-container")),
+      };
+    });
+    expect(Math.abs(m.chat.top - m.header.bottom)).toBeLessThanOrEqual(2);
+    expect(Math.abs(m.editor.top - m.header.bottom)).toBeLessThanOrEqual(2);
+    expect(Math.abs(m.editor.top - m.chat.top)).toBeLessThanOrEqual(2);
+  });
+
+  test("editor bar is the last row of the editor pane", async ({ page }) => {
+    await gotoRealEditorHarness(page);
+    await page.evaluate((config) => {
+      const panel = window.__panel;
+      const root = panel.shadowRoot;
+      const pane = root.getElementById("editor-container");
+      root.getElementById("app-container").classList.add("editor-open");
+      pane.classList.add("open");
+      if (!panel._editor) panel._initEditor(pane);
+      panel._editorMode = "automation";
+      panel._currentAutomationConfig = config;
+      panel._setEditorContextLabel("automation", config.alias);
+      panel._setEditorContent("alias: Layout Test\ntrigger:\n  - platform: time\n    at: '08:00:00'\naction:\n  - service: light.turn_on\n");
+      panel._showYamlTab();
+      panel._setEditorStatus("Saved ✓", "success");
+    }, AUTOMATION);
+    const m = await page.evaluate(() => {
+      const root = window.__panel.shadowRoot;
+      const box = (el) => el.getBoundingClientRect().toJSON();
+      return {
+        pane: box(root.getElementById("editor-container")),
+        bar: box(root.querySelector(".editor-bar")),
+        cm: box(root.querySelector(".cm-editor")),
+      };
+    });
+    expect(Math.abs(m.bar.bottom - m.pane.bottom)).toBeLessThanOrEqual(2);
+    expect(m.cm.bottom).toBeLessThanOrEqual(m.bar.top + 1);
+    await expect(page.locator("#btn-save")).toHaveClass(/dirty/);
+    await expect(page.locator("#btn-save")).toBeVisible();
+    await expect(page.locator("#btn-close-editor")).toBeVisible();
+    await page.screenshot({ path: "screenshots/layout-editor-bar.png" });
   });
 });
 

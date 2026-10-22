@@ -355,9 +355,6 @@ test("15 editor — dashboard breadcrumb", async ({ page }) => {
     if (!panel._editor) panel._initEditor(editorContainer);
     panel.shadowRoot.getElementById("app-container").classList.add("editor-open");
     editorContainer.classList.add("open");
-    panel.shadowRoot.querySelectorAll(".editor-controls").forEach((el) => {
-      el.style.display = "block";
-    });
     panel.shadowRoot.getElementById("editor-context-label").textContent = "Overview (default)";
   });
   await expect(page.locator("#editor-context-label")).toContainText("Overview (default)");

@@ -20,7 +20,7 @@ export const STYLES = `
 
   .container {
     display: grid;
-    grid-template-rows: 56px 1fr;
+    grid-template-rows: 48px 1fr;
     grid-template-columns: 1fr;
     /* Bind to the viewport, not the host: HA does not always give the panel
        element a definite height, and height:100% then grows to content height.
@@ -42,11 +42,8 @@ export const STYLES = `
     grid-template-columns: minmax(260px, 1fr) minmax(280px, 1fr) minmax(280px, 1fr);
   }
 
-  .container:not(.editor-open) .editor-controls { display: none !important; }
   /* Hide editor completely in standalone debug mode */
   .container.debug-mode .editor-pane { display: none !important; }
-  .container.debug-mode .editor-controls { display: none !important; }
-  .container.debug-mode .status-bar { display: none !important; }
   .container.debug-mode .chat-pane { display: none !important; }
   .container.debug-mode .debug-pane {
     grid-column: 1;
@@ -55,21 +52,37 @@ export const STYLES = `
     border-top: none;
   }
 
+  /* The one header row: brand, badges and panel-wide status. Editor controls
+     live in the editor's own bar at the bottom of the editor pane. */
   .toolbar {
     grid-column: 1 / -1;
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 0 16px;
+    gap: 8px;
+    padding: 0 12px;
     border-bottom: 1px solid var(--border-color);
     background: var(--sidebar-bg);
+    font-size: 13px;
+    font-weight: 600;
+    min-width: 0;
+    overflow: hidden;
   }
 
   .toolbar h2 {
-    margin: 0;
+    margin: 0 4px 0 0;
     font-size: 18px;
     font-weight: 500;
     flex: 0 0 auto;
+  }
+
+  .toolbar > * { flex-shrink: 0; }
+  .toolbar .session-label,
+  .toolbar .context-badge,
+  .toolbar .header-status {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .brand-title {
@@ -84,31 +97,38 @@ export const STYLES = `
     border-radius: 4px;
   }
 
-  .toolbar select {
-    flex: 1;
-    max-width: 400px;
-    height: 32px;
-    background: var(--panel-bg);
-    color: var(--text-color);
-    border: 1px solid var(--border-color);
-    border-radius: 4px;
-    padding: 0 8px;
-    font-size: 14px;
+  /* Editor controls: last row of the editor pane, below diagram and YAML */
+  .editor-bar {
+    order: 1;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-top: 1px solid var(--border-color);
+    background: var(--sidebar-bg);
+    min-width: 0;
   }
 
-  .toolbar button {
-    padding: 6px 16px;
-    border: none;
+  /* One row: breadcrumb and status get shortened, the buttons keep their size */
+  .editor-bar button { flex-shrink: 0; }
+  .editor-bar .editor-status { flex: 0 1 auto; }
+
+  .editor-bar button {
+    padding: 5px 12px;
     border-radius: 4px;
     cursor: pointer;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 500;
   }
 
   .btn-save {
+    border: none;
     background: var(--accent);
     color: white;
   }
+
+  .btn-save.dirty::before { content: "● "; }
 
   .btn-save:disabled {
     opacity: 0.5;
@@ -509,18 +529,7 @@ export const STYLES = `
     overflow: hidden;
   }
 
-  .sidebar-brand {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 12px;
-    border-bottom: 1px solid var(--border-color);
-    background: var(--sidebar-bg);
-    font-size: 13px;
-    font-weight: 600;
-  }
-
-  .sidebar-brand .btn-clear-history {
+  .toolbar .btn-clear-history {
     margin-left: auto;
     height: 28px;
     padding: 0 10px;
@@ -533,7 +542,7 @@ export const STYLES = `
     cursor: pointer;
   }
 
-  .sidebar-brand .btn-clear-history:hover {
+  .toolbar .btn-clear-history:hover {
     background: var(--border-color);
   }
 
@@ -1812,18 +1821,20 @@ export const STYLES = `
 
 
   .editor-context-label {
-    flex: 0 0 auto;
-    font-size: 14px;
+    flex: 0 1 auto;
+    min-width: 0;
+    font-size: 13px;
     font-weight: 400;
     color: var(--secondary-text-color, #aaa);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    max-width: 220px;
+    max-width: 320px;
   }
 
   .editor-title {
     flex: 1;
+    min-width: 0;
     font-size: 14px;
     font-weight: 500;
     color: var(--secondary-text-color, #aaa);
@@ -1847,7 +1858,8 @@ export const STYLES = `
   }
   .dashboard-select:focus { outline: 1px solid var(--accent); }
 
-  .btn-close-editor {
+  .btn-close-editor,
+  .btn-edit-blueprint {
     background: transparent;
     color: var(--secondary-text-color, #aaa);
     border: 1px solid var(--border-color);
@@ -1857,7 +1869,8 @@ export const STYLES = `
     font-size: 13px;
   }
 
-  .btn-close-editor:hover { background: var(--border-color); }
+  .btn-close-editor:hover,
+  .btn-edit-blueprint:hover { background: var(--border-color); }
 
   /* ── Editor tab buttons ─────────────────────────────────────────────────── */
   .editor-tab-btn {
@@ -2228,21 +2241,27 @@ export const STYLES = `
     cursor: not-allowed;
   }
 
-  .status-bar {
+  /* Status messages: header chip (panel-wide) and editor chip (editor bar).
+     Full text in the title tooltip when it is cut off. */
+  .status-chip {
     font-size: 12px;
-    padding: 4px 16px;
-    grid-column: 1 / -1;
-    background: var(--sidebar-bg);
-    border-top: 1px solid var(--border-color);
+    font-weight: 400;
     color: var(--secondary-text-color, #aaa);
-    min-height: 22px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+    max-width: 420px;
+    transition: opacity 0.4s;
   }
-
-  .status-bar.success { color: var(--success); }
-  .status-bar.error   { color: var(--danger); }
+  .status-chip:empty { display: none; }
+  .status-chip.fading { opacity: 0; }
+  .status-chip.success { color: var(--success); }
+  .status-chip.warning { color: var(--warning-color, #ffa600); }
+  .status-chip.error   { color: var(--danger); }
+  /* Right-aligned group: status, clear history, debug */
+  .header-status { margin-left: auto; }
+  .toolbar .header-status:not(:empty) + .btn-clear-history { margin-left: 0; }
 
   /* ── YAML error bar (AI fix) ────── */
   .yaml-error-bar {

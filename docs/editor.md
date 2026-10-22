@@ -4,16 +4,22 @@ Kyber embeds a full-featured YAML editor directly in the Home Assistant sidebar 
 
 ---
 
-### Editor context breadcrumb
+### Editor bar and context breadcrumb
 
-When the editor is open, the toolbar shows the current automation/dashboard name next to **⚡ Kyber** as a secondary label:
+The panel has one header row (Kyber, badges, panel-wide status). The editor opens below it, to the
+right of the chat. Its controls sit in the **editor bar**, the last row of the editor pane, below
+the diagram and the YAML:
 
 ```
-⚡ Kyber  Morning Lights
-⚡ Kyber  Overview (default)
+Automation > Morning Lights   Saved ✓        Test  [● Save automation]  Close editor
+Dashboard > Overview (default)  [dashboard ▾]          [Save dashboard]  Close editor
 ```
 
-This gives a quick visual confirmation of which file is being edited. The label updates automatically when you switch dashboards via the dropdown.
+- The breadcrumb on the left confirms which file is being edited. It updates automatically when
+  you switch dashboards via the dropdown.
+- Next to it, the editor status shows loading, saving and error messages. Info and success
+  messages fade after a few seconds, errors and warnings stay until the next message.
+- A **●** on the Save button marks unsaved changes.
 
 ![Automation editor with breadcrumb](images/14-editor-automation.png)
 
@@ -74,7 +80,7 @@ The embedded editor is powered by [CodeMirror 6](https://codemirror.net/) and in
    | Automation | `config/automation/config/<id>` |
    | Script | `config/script/config/<id>` |
 
-5. On success the status bar shows **Saved ✓** and the change is recorded in the AI chat history so the AI stays aware of what was saved.
+5. On success the editor bar at the bottom of the editor shows **Saved ✓** and the change is recorded in the AI chat history so the AI stays aware of what was saved.
 
 ### AI context awareness
 
@@ -161,7 +167,7 @@ If no stored config exists for a path (404), the editor pre-populates a blank st
    POST /api/lovelace/config?url_path=<url_path>
    ```
 
-5. The status bar shows: **`<Dashboard name>` saved ✓ — reload the browser tab to see changes**.
+5. The editor bar shows: **`<Dashboard name>` saved ✓ — reload the browser tab to see changes**.
 
 > **Note:** Home Assistant caches the Lovelace config in the browser. A hard reload (`Ctrl+Shift+R` / `Cmd+Shift+R`) is required to see changes take effect in the HA UI.
 
@@ -185,7 +191,7 @@ lets you view and edit these files directly inside Kyber — no SSH or file mana
 **From an automation that uses a blueprint:**
 
 When you open an automation that references a blueprint (i.e. it has a `use_blueprint:` key), a
-**🗺 Edit blueprint** button appears in the toolbar. Clicking it opens the blueprint YAML file
+**🗺 Edit blueprint** button appears in the editor bar. Clicking it opens the blueprint YAML file
 directly in the editor, so you can refine the template without leaving the chat.
 
 **Via slash command:**
@@ -207,7 +213,7 @@ The path is relative to `/config/blueprints/automation/`.
 1. Edit the YAML.
 2. Click **Save blueprint**.
 3. Kyber POSTs the file to `/api/kyber/blueprint` which writes it to disk.
-4. The status bar confirms: **Blueprint saved: custom/my_blueprint.yaml**.
+4. The editor bar confirms: **Blueprint saved: custom/my_blueprint.yaml**.
 
 > **Note:** Saving a blueprint does **not** automatically reload existing automations that use it.
 > Reload those automations manually in HA's Automations UI, or restart HA to pick up changes.
@@ -235,7 +241,7 @@ feature added to one editor must be added to all applicable editors:
 | Floating entity inspector | ✅ | ✅ | ✅ | ✅ |
 | Entity list picker (cursor in entity list) | ✅ | ✅ | ✅ | ✅ |
 | Flow diagram | ✅ WHEN/IF/THEN | ✅ PARAMETERS/DO | — | — |
-| "Edit blueprint" toolbar button | ✅ | ✅ | — | — |
+| "Edit blueprint" button in the editor bar | ✅ | ✅ | — | — |
 | Debug pane (stays in left column) | ✅ | ✅ | ✅ | ✅ |
 
 **Rules for contributors:**
