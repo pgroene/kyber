@@ -117,7 +117,7 @@ from .session_and_storage import (
     _new_session_id, _migrate_user_to_sessions, _get_active_session,
     _sanitize_history, _sanitize_summary, _sanitize_changes, _async_load_chat_store, _async_save_chat_store,
     _find_session_by_name,
-    KyberHistoryView, KyberSessionsView, KyberSessionNameView,
+    KyberHistoryView, KyberPromptHistoryView, KyberSessionsView, KyberSessionNameView,
 )
 from .debug_and_diagnostics import (
     _KyberTurnLogHandler, _debug_attach_log_capture, _debug_detach_log_capture,

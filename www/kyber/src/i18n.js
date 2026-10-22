@@ -57,6 +57,9 @@ export const EN = {
   copy_title:         "Copy",
   copy_failed_title:  "Copy failed — clipboard unavailable",
   retry_btn:          "↺ Retry",
+  queue_waiting:      "waiting",
+  queue_remove_title: "Remove from queue",
+  queue_hint:         "↑ edit queued messages · Esc cancels the answer",
 
   // Copy feedback
   copy_done:          "✓",
@@ -1130,6 +1133,9 @@ export const NL = {
   copy_title:         "Kopiëren",
   copy_failed_title:  "Kopiëren mislukt — klembord niet beschikbaar",
   retry_btn:          "↺ Opnieuw",
+  queue_waiting:      "wacht",
+  queue_remove_title: "Uit de wachtrij halen",
+  queue_hint:         "↑ wachtende berichten bewerken · Esc breekt het antwoord af",
 
   // Copy feedback
   copy_done:          "✓",
@@ -2202,6 +2208,9 @@ export const DE = {
   copy_title:         "Kopieren",
   copy_failed_title:  "Kopieren fehlgeschlagen – Zwischenablage nicht verfügbar",
   retry_btn:          "↺ Erneut versuchen",
+  queue_waiting:      "wartet",
+  queue_remove_title: "Aus der Warteschlange nehmen",
+  queue_hint:         "↑ wartende Nachrichten bearbeiten · Esc bricht die Antwort ab",
 
   // Copy feedback
   copy_done:          "✓",

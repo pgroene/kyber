@@ -641,6 +641,7 @@ export const EditorMixin = (Base) => class extends Base {
   }
 
   async _maybeCompact() {
+    if (this._compacting) return;
     const totalChars = this._chatHistory.reduce((sum, m) => sum + (m.content || "").length, 0);
     const sizeTriggered = totalChars > this._COMPACT_SIZE_TRIGGER;
     const countTriggered = this._chatHistory.length > this._COMPACT_COUNT_TRIGGER;
@@ -666,7 +667,7 @@ export const EditorMixin = (Base) => class extends Base {
     if (cutIndex <= 0) return;
 
     // The messages stay in the history until the summary is back, so a request
-    // sent meanwhile still carries them as context.
+    // sent meanwhile (a queued prompt) still carries them as context.
     const toCompact = this._chatHistory.slice(0, cutIndex);
     // [CHANGE] records are kept word for word instead of trusting the summary
     // to copy them; only the rest of the conversation is summarized.
@@ -679,6 +680,8 @@ export const EditorMixin = (Base) => class extends Base {
       ...overflow.map((content) => ({ role: "assistant", content })),
       ...toCompact.filter((msg) => !isChange(msg)).map(({ role, content }) => ({ role, content })),
     ];
+    const gen = this._chatGen;
+    this._compacting = true;
 
     try {
       let summary = this._compactedSummary;
@@ -693,8 +696,9 @@ export const EditorMixin = (Base) => class extends Base {
         const data = await resp.json();
         summary = data.summary || summary;
       }
-      // A reset, session change or another compaction while summarizing: the
-      // summary belongs to messages that are no longer at the start of the chat.
+      // A reset or session change while summarizing: the summary belongs to a
+      // chat that is gone and must not travel along with the new one.
+      if (gen !== this._chatGen) return;
       if (!toCompact.every((msg, i) => this._chatHistory[i] === msg)) return;
       this._chatHistory.splice(0, cutIndex);
       this._compactedSummary = summary;
@@ -703,6 +707,8 @@ export const EditorMixin = (Base) => class extends Base {
       this._persistHistory();
     } catch (_err) {
       // Compaction failure is non-fatal — the history is still complete
+    } finally {
+      this._compacting = false;
     }
   }
 
@@ -2958,14 +2964,8 @@ ${yamlText}`;
       this._setStatus((this._t || ((k) => k))("ed_autofixed_empty_blocks"), "success");
       return;
     }
-    // Send the error to the chat as a guided conversation
-    const promptInput = this.shadowRoot.getElementById("prompt-input");
-    if (promptInput) {
-      promptInput.value = `I have a YAML error in my ${this._editorMode || "automation"}: "${errMsg}". Can you help me understand what's wrong and guide me through fixing it step by step?`;
-      // Trigger the AI ask
-      const askBtn = this.shadowRoot.getElementById("btn-ask");
-      if (askBtn) askBtn.click();
-    }
+    // Send the error to the chat as a guided conversation (a draft in the input stays)
+    this._submitPrompt(`I have a YAML error in my ${this._editorMode || "automation"}: "${errMsg}". Can you help me understand what's wrong and guide me through fixing it step by step?`);
     // Hide the error bar
     const errorBar = this.shadowRoot.getElementById("yaml-error-bar");
     if (errorBar) errorBar.hidden = true;

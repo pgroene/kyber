@@ -467,6 +467,7 @@ describe("_maybeCompact — change records", () => {
     const { element, hass } = makePanel();
     element._chatHistory = historyWithChanges();
     await element._maybeCompact();
+    await element._historySaving;
     const posts = hass.callApi.mock.calls.filter(([m, p]) => m === "POST" && p === "kyber/history");
     expect(posts.at(-1)[2].compacted_changes).toEqual(element._compactedChanges);
   });

@@ -85,23 +85,42 @@ export const SessionMixin = (Base) => class extends Base {
     return entry;
   }
 
-  async _persistHistory() {
-    if (!this._hass) return;
-    try {
-      await this._hass.callApi("POST", "kyber/history", {
-        history: this._sanitizeHistoryForPersistence(this._chatHistory),
-        compacted_summary: String(this._compactedSummary || "").trim(),
-        compacted_changes: this._compactedChanges,
-      });
-    } catch (err) {
-      console.warn("[Kyber] _persistHistory error:", err);
-    }
+  /**
+   * Run a write to the stored chat history after the ones before it. Fired
+   * concurrently, an older snapshot could land after a newer one, or a save
+   * after a reset could bring the cleared chat back.
+   */
+  _queueHistoryWrite(write) {
+    const run = (this._historySaving || Promise.resolve()).then(write);
+    this._historySaving = run.catch(() => {});
+    return run;
   }
 
+  /** Save the chat history as it is now, for the session it belongs to. */
+  _persistHistory() {
+    if (!this._hass) return Promise.resolve();
+    const body = {
+      history: this._sanitizeHistoryForPersistence(this._chatHistory),
+      compacted_summary: String(this._compactedSummary || "").trim(),
+      compacted_changes: this._compactedChanges,
+    };
+    if (this._activeSessionId) body.session_id = this._activeSessionId;
+    return this._queueHistoryWrite(() => this._hass.callApi("POST", "kyber/history", body))
+      .catch((err) => console.warn("[Kyber] _persistHistory error:", err));
+  }
+
+  /**
+   * Load the active session from the server. `_historyRestoring` is set while
+   * a load runs; an answer that arrives after a session change is ignored.
+   */
   async _restorePersistedHistory() {
     if (!this._hass) return;
+    const gen = this._chatGen;
+    const load = this._hass.callApi("GET", "kyber/history");
+    this._historyRestoring = load;
     try {
-      const data = await this._hass.callApi("GET", "kyber/history");
+      const data = await load;
+      if (gen !== this._chatGen) return;
       const persistedHistory = this._sanitizeHistoryForPersistence(data?.history || []);
       const persistedSummary = String(data?.compacted_summary || "").trim();
       const persistedChanges = Array.isArray(data?.compacted_changes)
@@ -111,6 +130,7 @@ export const SessionMixin = (Base) => class extends Base {
       // Capture session metadata
       this._activeSessionId = data?.session_id || null;
       this._activeSessionName = data?.session_name || "Session 1";
+      this._applyPromptHistory(data?.prompts);
 
       // Only apply restored data if nothing has been written in-memory yet.
       // This avoids races with tests and with very early user interactions.
@@ -122,31 +142,47 @@ export const SessionMixin = (Base) => class extends Base {
         this._chatHistory.forEach((msg) => this._renderRestoredMessage(msg));
         console.log("[Kyber] restored", persistedHistory.length, "messages from history");
       }
-      this._historyRestored = true;
       this._updateSessionIndicator();
-    } catch (_) {
-      // Non-fatal: start with empty in-memory history
-      this._chatHistory = [];
-      this._compactedSummary = "";
-      this._compactedChanges = [];
-      this._resetChatView();
+    } catch (err) {
+      // Non-fatal: keep what is in memory (a message sent meanwhile stays)
+      console.warn("[Kyber] restoring chat history failed:", err);
+    } finally {
+      if (this._historyRestoring === load) this._historyRestoring = null;
       this._historyRestored = true;
     }
   }
 
   async _clearHistory() {
+    this._beginChatGeneration();
     this._chatHistory = [];
     this._compactedSummary = "";
     this._compactedChanges = [];
     this._resetChatView();
     const t = this._t || ((k) => k);
     try {
-      await this._hass.callApi("DELETE", "kyber/history");
+      const query = this._activeSessionId ? `?session_id=${encodeURIComponent(this._activeSessionId)}` : "";
+      await this._queueHistoryWrite(() => this._hass.callApi("DELETE", `kyber/history${query}`));
       this._setStatus(t("ss_history_cleared"));
       this._showContextRefreshedMessage(t("ss_history_cleared"));
     } catch (err) {
       this._setStatus(t("ss_history_clear_failed", { msg: err.message || String(err) }), "error");
     }
+  }
+
+  /**
+   * Make another session the current one in memory (the server already
+   * switched). A running answer, queued prompts and a pending compaction stay
+   * with the old session; the chat and prompt history start empty until loaded.
+   */
+  _enterSession(sessionId, name) {
+    this._beginChatGeneration();
+    this._activeSessionId = sessionId;
+    this._activeSessionName = name;
+    this._chatHistory = [];
+    this._compactedSummary = "";
+    this._compactedChanges = [];
+    this._promptHistory = [];
+    this._resetHistoryNav();
   }
 
   _getActiveSession() {
@@ -209,12 +245,7 @@ export const SessionMixin = (Base) => class extends Base {
       return;
     }
     const data = await resp.json();
-    this._activeSessionId = data.session_id;
-    this._activeSessionName = data.name;
-    // Clear in-memory history for the new session
-    this._chatHistory = [];
-    this._compactedSummary = "";
-    this._compactedChanges = [];
+    this._enterSession(data.session_id, data.name);
     this._resetChatView();
     this._updateSessionIndicator();
     this._showContextRefreshedMessage(t("ss_new_session_started"));
@@ -241,12 +272,7 @@ export const SessionMixin = (Base) => class extends Base {
       this._appendMessage(t("ss_switch_failed", { status: switchResp.status }), "assistant");
       return;
     }
-    this._activeSessionId = target.id;
-    this._activeSessionName = target.name;
-    // Reload history for this session
-    this._chatHistory = [];
-    this._compactedSummary = "";
-    this._compactedChanges = [];
+    this._enterSession(target.id, target.name);
     await this._restorePersistedHistory();
     this._appendMessage(t("ss_switched", { name: target.name }), "assistant");
     this._showContextRefreshedMessage(t("ss_session_switched"));
@@ -283,10 +309,7 @@ export const SessionMixin = (Base) => class extends Base {
       return;
     }
     const data = await resp.json();
-    this._activeSessionId = data.active_session;
-    this._chatHistory = [];
-    this._compactedSummary = "";
-    this._compactedChanges = [];
+    this._enterSession(data.active_session, this._activeSessionName);
     await this._restorePersistedHistory();
     this._appendMessage(t("ss_deleted"), "assistant");
   }

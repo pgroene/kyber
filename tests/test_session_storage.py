@@ -452,6 +452,36 @@ class TestAsyncLoadChatStoreMigration:
         assert not save_called, "save should not be called when no migration needed"
 
 
+# ── Prompt history (arrow-up recall) ──────────────────────────────────────────
+
+class TestSanitizePrompts:
+    def test_keeps_strings_newest_last(self):
+        assert session_and_storage._sanitize_prompts(["a", " b "]) == ["a", "b"]
+
+    def test_drops_non_strings_and_empty(self):
+        assert session_and_storage._sanitize_prompts(["a", 3, None, "  ", {"x": 1}]) == ["a"]
+
+    def test_collapses_direct_repeats_only(self):
+        assert session_and_storage._sanitize_prompts(["a", "a", "b", "a"]) == ["a", "b", "a"]
+
+    def test_caps_to_newest(self):
+        many = [f"p{i}" for i in range(session_and_storage._PROMPT_HISTORY_MAX + 5)]
+        result = session_and_storage._sanitize_prompts(many)
+        assert len(result) == session_and_storage._PROMPT_HISTORY_MAX
+        assert result[-1] == many[-1]
+
+    def test_truncates_long_prompts(self):
+        result = session_and_storage._sanitize_prompts(["x" * (session_and_storage._PROMPT_MAX_CHARS + 10)])
+        assert len(result[0]) == session_and_storage._PROMPT_MAX_CHARS
+
+    def test_non_list_gives_empty(self):
+        assert session_and_storage._sanitize_prompts("abc") == []
+
+    def test_append_skips_direct_repeat(self):
+        assert session_and_storage._append_prompt(["a", "b"], "b") == ["a", "b"]
+        assert session_and_storage._append_prompt(None, "a") == ["a"]
+
+
 class TestCompactedChanges:
     def test_keeps_newest_within_cap(self):
         many = [f"[CHANGE] {i}" for i in range(session_and_storage._COMPACTED_CHANGES_MAX + 3)]
@@ -507,12 +537,12 @@ class _MemoryStore:
 
 
 def _store_with_sessions():
-    """Two sessions for user u1, s1 active."""
+    """Two sessions for user u1, s1 active, s2 with one stored prompt."""
     _MemoryStore.data = {"users": {"u1": {
         "active_session": "s1",
         "sessions": {
             "s1": {"name": "A", "history": [], "compacted_summary": ""},
-            "s2": {"name": "B", "history": [], "compacted_summary": ""},
+            "s2": {"name": "B", "history": [], "compacted_summary": "", "prompts": ["old"]},
         },
     }}}
     hass = MagicMock()
@@ -543,6 +573,30 @@ class TestUpdateUserChat:
         sessions = _MemoryStore.data["users"]["u1"]["sessions"]
         assert sessions["s1"]["history"] == [{"role": "user", "content": "hi"}]
         assert sessions["s2"]["compacted_summary"] == "earlier"
+
+    def test_history_save_and_prompt_append_both_survive(self):
+        """The panel saves the history and appends the prompt on the same send."""
+        hass = _store_with_sessions()
+
+        def save_history(user_data):
+            user_data["sessions"]["s1"]["history"] = [{"role": "user", "content": "hi"}]
+
+        def append_prompt(user_data):
+            s = user_data["sessions"]["s1"]
+            s["prompts"] = session_and_storage._append_prompt(s.get("prompts"), "hi")
+
+        async def both():
+            await asyncio.gather(
+                session_and_storage._async_update_user_chat(hass, "u1", save_history),
+                session_and_storage._async_update_user_chat(hass, "u1", append_prompt),
+            )
+
+        with patch.object(session_and_storage, "Store", _MemoryStore):
+            _run(both())
+
+        session = _MemoryStore.data["users"]["u1"]["sessions"]["s1"]
+        assert session["history"] == [{"role": "user", "content": "hi"}]
+        assert session["prompts"] == ["hi"]
 
     def test_new_user_gets_sessions_format(self):
         hass = _store_with_sessions()
@@ -575,6 +629,38 @@ def _view(cls):
     return view
 
 
+class TestPromptHistoryView:
+    def test_appends_to_named_session(self):
+        hass = _store_with_sessions()
+        view = _view(session_and_storage.KyberPromptHistoryView)
+        with patch.object(session_and_storage, "Store", _MemoryStore):
+            status, body = _run(view.post(_Request(hass, {"prompt": " new ", "session_id": "s2"})))
+        assert status == 200 and body["count"] == 2
+        assert _MemoryStore.data["users"]["u1"]["sessions"]["s2"]["prompts"] == ["old", "new"]
+
+    def test_defaults_to_active_session(self):
+        hass = _store_with_sessions()
+        view = _view(session_and_storage.KyberPromptHistoryView)
+        with patch.object(session_and_storage, "Store", _MemoryStore):
+            _run(view.post(_Request(hass, {"prompt": "/help"})))
+        assert _MemoryStore.data["users"]["u1"]["sessions"]["s1"]["prompts"] == ["/help"]
+
+    def test_unknown_session_is_404(self):
+        hass = _store_with_sessions()
+        view = _view(session_and_storage.KyberPromptHistoryView)
+        with patch.object(session_and_storage, "Store", _MemoryStore):
+            status, _ = _run(view.post(_Request(hass, {"prompt": "x", "session_id": "gone"})))
+        assert status == 404
+        assert "prompts" not in _MemoryStore.data["users"]["u1"]["sessions"]["s1"]
+
+    def test_empty_prompt_is_400(self):
+        hass = _store_with_sessions()
+        view = _view(session_and_storage.KyberPromptHistoryView)
+        with patch.object(session_and_storage, "Store", _MemoryStore):
+            status, _ = _run(view.post(_Request(hass, {"prompt": "  "})))
+        assert status == 400
+
+
 class TestHistoryViewSessions:
     def test_clear_named_session_only(self):
         hass = _store_with_sessions()
@@ -588,6 +674,24 @@ class TestHistoryViewSessions:
         assert status == 200
         assert sessions["s2"]["history"] == []
         assert sessions["s1"]["history"] == [{"role": "user", "content": "keep"}]
+
+    def test_get_returns_prompts_of_active_session(self):
+        hass = _store_with_sessions()
+        _MemoryStore.data["users"]["u1"]["active_session"] = "s2"
+        view = _view(session_and_storage.KyberHistoryView)
+        with patch.object(session_and_storage, "Store", _MemoryStore):
+            _status, body = _run(view.get(_Request(hass, None)))
+        assert body["prompts"] == ["old"]
+
+    def test_clear_keeps_prompts(self):
+        hass = _store_with_sessions()
+        _MemoryStore.data["users"]["u1"]["sessions"]["s2"]["history"] = [{"role": "user", "content": "q"}]
+        view = _view(session_and_storage.KyberHistoryView)
+        with patch.object(session_and_storage, "Store", _MemoryStore):
+            status, _ = _run(view.delete(_Request(hass, None, {"session_id": "s2"})))
+        s2 = _MemoryStore.data["users"]["u1"]["sessions"]["s2"]
+        assert status == 200
+        assert s2["history"] == [] and s2["prompts"] == ["old"]
 
     def test_save_goes_to_named_session_not_active(self):
         hass = _store_with_sessions()

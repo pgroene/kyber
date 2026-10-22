@@ -40,6 +40,11 @@ _RENDER_STATUS_CARDS = frozenset({"plan", "clarify", "learned_fact"})
 _RENDER_STATUS_VALUES = frozenset({"done", "dismissed", "undone"})
 _SESSIONS_MAX = 20
 _SESSION_NAME_MAX_CHARS = 80
+# Prompt history (arrow-up recall) per session: what the user typed, including
+# slash commands. Kept apart from the chat history, which is the LLM context and
+# gets compacted and capped at _CHAT_HISTORY_MAX_MESSAGES.
+_PROMPT_HISTORY_MAX = 100
+_PROMPT_MAX_CHARS = 4000
 
 # hass.data keys for the shared Store instance and its lock
 _STORE_DATA_KEY = f"{DOMAIN}_chat_store_instance"
@@ -177,6 +182,30 @@ def _sanitize_changes(changes: Any) -> list[str]:
     return out[-_COMPACTED_CHANGES_MAX:]
 
 
+def _sanitize_prompt(prompt: Any) -> str:
+    """One recalled prompt: trimmed and bounded, empty when unusable."""
+    if not isinstance(prompt, str):
+        return ""
+    return prompt.strip()[:_PROMPT_MAX_CHARS]
+
+
+def _sanitize_prompts(prompts: Any) -> list[str]:
+    """Normalize a stored prompt history: strings only, no direct repeats, newest last."""
+    if not isinstance(prompts, list):
+        return []
+    out: list[str] = []
+    for raw in prompts:
+        prompt = _sanitize_prompt(raw)
+        if prompt and (not out or out[-1] != prompt):
+            out.append(prompt)
+    return out[-_PROMPT_HISTORY_MAX:]
+
+
+def _append_prompt(prompts: Any, prompt: str) -> list[str]:
+    """Return the prompt history with ``prompt`` appended (a direct repeat is kept once)."""
+    return _sanitize_prompts([*(prompts if isinstance(prompts, list) else []), prompt])
+
+
 def _resolve_session(user_data: dict[str, Any], session_id: Any) -> tuple[str, dict[str, Any]] | None:
     """Session the request names, or the active one when it names none.
 
@@ -242,9 +271,10 @@ async def _async_update_user_chat(
 ) -> Any:
     """Load, change and save one user's chat data while holding the store lock.
 
-    A separate load and save let two requests interleave, and the later save
-    would drop the earlier change. ``mutate`` gets the user's data (sessions
-    format) and returns the result passed back to the caller.
+    A separate load and save let two requests interleave: the panel saves the
+    chat history and appends to the prompt history on the same send, and the
+    later save would drop the earlier change. ``mutate`` gets the user's data
+    (sessions format) and returns the result passed back to the caller.
     """
     store, lock = _get_or_create_store(hass)
     async with lock:
@@ -304,6 +334,7 @@ class KyberHistoryView(HomeAssistantView):
                 "compacted_changes": _sanitize_changes(session.get("compacted_changes", [])),
                 "session_id": sid,
                 "session_name": session.get("name", "Session 1"),
+                "prompts": _sanitize_prompts(session.get("prompts", [])),
             }
         )
 
@@ -334,7 +365,11 @@ class KyberHistoryView(HomeAssistantView):
         return self.json({"status": "ok"})
 
     async def delete(self, request: web.Request) -> web.Response:
-        """Clear the chat history of the named (default: active) session."""
+        """Clear the chat history of the named (default: active) session.
+
+        The prompt history stays: like a shell history it outlives a reset, so a
+        question can be asked again in the fresh context.
+        """
         hass: HomeAssistant = request.app["hass"]
         user_id = self._user_id_from_request(request)
         if not user_id:
@@ -355,6 +390,44 @@ class KyberHistoryView(HomeAssistantView):
         if not await _async_update_user_chat(hass, user_id, _clear):
             return self.json_message("Session not found", HTTPStatus.NOT_FOUND)
         return self.json({"status": "ok"})
+
+
+class KyberPromptHistoryView(HomeAssistantView):
+    """Append to the prompt history (arrow-up recall) of a chat session."""
+
+    url = "/api/kyber/history/prompts"
+    name = "api:kyber:history:prompts"
+    requires_auth = True
+
+    async def post(self, request: web.Request) -> web.Response:
+        """Append one prompt; a direct repeat of the newest one is stored once."""
+        hass: HomeAssistant = request.app["hass"]
+        user_id = KyberHistoryView._user_id_from_request(request)
+        if not user_id:
+            return self.json_message("Unable to resolve authenticated user", HTTPStatus.UNAUTHORIZED)
+
+        try:
+            body = await request.json()
+        except (json.JSONDecodeError, ValueError):
+            return self.json_message("Invalid JSON body", HTTPStatus.BAD_REQUEST)
+        if not isinstance(body, dict):
+            return self.json_message("Invalid JSON body", HTTPStatus.BAD_REQUEST)
+        prompt = _sanitize_prompt(body.get("prompt"))
+        if not prompt:
+            return self.json_message("Prompt is empty", HTTPStatus.BAD_REQUEST)
+
+        def _append(user_data: dict[str, Any]) -> list[str] | None:
+            resolved = _resolve_session(user_data, body.get("session_id"))
+            if resolved is None:
+                return None
+            _sid, session = resolved
+            session["prompts"] = _append_prompt(session.get("prompts", []), prompt)
+            return session["prompts"]
+
+        prompts = await _async_update_user_chat(hass, user_id, _append)
+        if prompts is None:
+            return self.json_message("Session not found", HTTPStatus.NOT_FOUND)
+        return self.json({"status": "ok", "count": len(prompts)})
 
 
 class KyberSessionsView(HomeAssistantView):

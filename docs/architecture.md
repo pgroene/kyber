@@ -20,10 +20,11 @@ The frontend is a custom element `<kyber-panel>` using Shadow DOM, split across 
 
 ```
 kyber-panel.js
-  └── extends AIMixin(PlanCardsMixin(SlashMixin(EditorMixin(DebugMixin(KnowledgeMixin(SessionMixin(UtilsMixin(HTMLElement))))))))
+  └── extends PromptInputMixin(AIMixin(PlanCardsMixin(SlashMixin(EditorMixin(DebugMixin(KnowledgeMixin(SessionMixin(UtilsMixin(HTMLElement)))))))))
         │
         ├── src/slash-commands-mixin.js   — All /command handlers + autocomplete
-        ├── src/ai-mixin.js               — _askAI(), _appendAIResponse(), tool loop
+        ├── src/prompt-input-mixin.js     — _askAI(), prompt queue, ↑/↓ prompt history, Esc cancel
+        ├── src/ai-mixin.js               — _sendChat(), _appendAIResponse(), tool loop
         ├── src/plan-cards-mixin.js       — _buildPlanCard(), _buildCommandCard()
         ├── src/editor-mixin.js           — CodeMirror 6 setup, save/load for automations/dashboards
         ├── src/debug-mixin.js            — Debug panel rendering, bundle download
@@ -129,7 +130,8 @@ All endpoints require HA authentication (`requires_auth = True`).
 | `/api/kyber/execute` | `POST` | Execute plan actions (`call_service`, area/label/entity operations) and produce undo actions |
 | `/api/kyber/parse_yaml` | `POST` | Parse YAML text to JSON mapping before saving automation/script/dashboard configs |
 | `/api/kyber/summarize` | `POST` | Compact overflow chat history into `summary` (at most 2,000 chars; 503 when the AI fails, the panel then keeps the messages) |
-| `/api/kyber/history` | `GET`, `POST`, `DELETE` | Persist/restore/clear chat history, compacted summary and compacted changes of a session (`session_id`, default: active) |
+| `/api/kyber/history` | `GET`, `POST`, `DELETE` | Persist/restore/clear chat history, compacted summary and compacted changes of a session (`session_id`, default: active); GET also returns the prompt history |
+| `/api/kyber/history/prompts` | `POST` | Append one typed prompt to the prompt history (arrow-up recall) of a session |
 | `/api/kyber/sessions` | `GET`, `POST`, `DELETE` | Session CRUD/switching for multi-session chat history |
 | `/api/kyber/sessions/name` | `POST` | Rename the current active session |
 | `/api/kyber/progress` | `GET` | Poll live turn progress events by `request_id` |
