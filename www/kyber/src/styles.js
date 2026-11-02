@@ -2806,10 +2806,14 @@ export const STYLES = `
   .thinking-tool-preview {
     margin: 4px 0 0;
     padding: 6px 8px;
-    background: var(--code-editor-background-color, #fafafa);
+    /* Background and text from the same theme, else dark mode gets light-grey text on #fafafa */
+    background: var(--panel-bg);
+    color: var(--primary-text-color, #333);
+    border: 1px solid var(--divider-color, #444);
     border-radius: 4px;
     font-size: 11px;
     white-space: pre-wrap;
+    word-break: break-word;
     max-height: 180px;
     overflow: auto;
   }

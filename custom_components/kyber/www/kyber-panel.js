@@ -32,8 +32,8 @@ import {
 // ---------------------------------------------------------------------------
 // Styles
 // ---------------------------------------------------------------------------
-import { STYLES } from "./src/styles.js?v=225";
-import { getT } from "./src/i18n.js?v=21";
+import { STYLES } from "./src/styles.js?v=226";
+import { getT } from "./src/i18n.js?v=22";
 import { UtilsMixin } from "./src/utils-mixin.js?v=105";
 import { SessionMixin } from "./src/session-mixin.js?v=94";
 import { KnowledgeMixin } from "./src/knowledge-mixin.js?v=91";
