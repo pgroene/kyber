@@ -142,15 +142,23 @@ async def test_kyber_turn(house: HomeAssistant, setup_integration, hass_client) 
 
     client = await hass_client()
     t0 = time.monotonic()
+    # A long turn sends its status line at once and the answer at the end (heartbeat), so the
+    # turn runs until the body is read: the model stays redirected until then. A grace of 0
+    # makes every turn take that path, the short ones of the stand-in LLM included.
     with patch("custom_components.kyber.http_api.async_ai_call", new=fake_ai_call), \
-         patch("custom_components.kyber.knowledge_integration.async_ai_call", new=fake_ai_call):
+         patch("custom_components.kyber.knowledge_integration.async_ai_call", new=fake_ai_call), \
+         patch("custom_components.kyber.http_api._HEARTBEAT_GRACE_SEC", 0.0):
         resp = await client.post(
             "/api/kyber/complete", json={"prompt": CASE.request, "request_id": "kyber-eval"},
             timeout=aiohttp.ClientTimeout(total=3600),
         )
-    body = await resp.json() if resp.content_type == "application/json" else {"text": await resp.text()}
+        body = await resp.json() if resp.content_type == "application/json" else {"text": await resp.text()}
+    if isinstance(body, dict) and "_http_status" in body:  # a streamed reply carries a failure inside
+        resp_status = body.pop("_http_status")
+    else:
+        resp_status = resp.status
     snapshot = house.data.get("kyber_debug_last_turn") or {}
-    response = {"status": resp.status, "seconds": round(time.monotonic() - t0, 1), "response": body,
+    response = {"status": resp_status, "seconds": round(time.monotonic() - t0, 1), "response": body,
                 "tool_log": snapshot.get("tool_log"), "progress_events": snapshot.get("progress_events")}
     _save(OUT, response, body.get("plan") if isinstance(body, dict) else None)
 
