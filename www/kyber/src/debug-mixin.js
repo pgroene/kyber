@@ -14,6 +14,25 @@ export const DebugMixin = (Base) => class extends Base {
     }
   }
 
+  /** Mark a debug tab button active and render that tab. */
+  _selectDebugTab(tab) {
+    this.shadowRoot.querySelectorAll(".debug-tab").forEach((b) => {
+      b.classList.toggle("active", b.getAttribute("data-debug-tab") === tab);
+    });
+    this._renderDebugTab(tab);
+  }
+
+  /** Open the debug pane inside this panel on the given tab. */
+  _openDebugTab(tab) {
+    const pane = this.shadowRoot.getElementById("debug-pane");
+    if (!pane) return;
+    pane.removeAttribute("hidden");
+    if (this._mode !== "debug") {
+      try { localStorage.setItem("kyber_debug_open", "1"); } catch (e) { /* */ }
+    }
+    this._selectDebugTab(tab);
+  }
+
   async _renderDebugTab(tab) {
     const t = this._t || ((k) => k);
     const body = this.shadowRoot.getElementById("debug-body");

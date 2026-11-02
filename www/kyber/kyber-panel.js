@@ -37,7 +37,7 @@ import { getT } from "./src/i18n.js?v=24";
 import { UtilsMixin } from "./src/utils-mixin.js?v=105";
 import { SessionMixin } from "./src/session-mixin.js?v=94";
 import { KnowledgeMixin } from "./src/knowledge-mixin.js?v=91";
-import { DebugMixin } from "./src/debug-mixin.js?v=117";
+import { DebugMixin } from "./src/debug-mixin.js?v=120";
 import { SlashMixin } from "./src/slash-commands-mixin.js?v=101";
 import { EditorMixin } from "./src/editor-mixin.js?v=223";
 import { AIMixin } from "./src/ai-mixin.js?v=134";
@@ -297,6 +297,8 @@ class KyberPanel extends PromptInputMixin(AIMixin(PlanCardsMixin(SlashMixin(Edit
     }
 
     const btnDebug = shadow.getElementById("btn-debug");
+    const btnMemoryViewAll = shadow.getElementById("btn-memory-view-all");
+    if (btnMemoryViewAll) btnMemoryViewAll.style.display = isAdmin ? "" : "none";
     if (!isAdmin) {
       if (btnDebug) btnDebug.style.display = "none";
       if (pane) pane.setAttribute("hidden", "");
@@ -464,17 +466,12 @@ class KyberPanel extends PromptInputMixin(AIMixin(PlanCardsMixin(SlashMixin(Edit
     });
     shadow.getElementById("btn-memory-view-all").addEventListener("click", () => {
       this._closeMemoryPopover();
-      try {
-        window.history.pushState({}, "", "/kyber-debug");
-        window.dispatchEvent(new PopStateEvent("popstate"));
-      } catch (e) { window.location.href = "/kyber-debug"; }
+      // The /kyber-debug panel only exists while debug mode is on; the
+      // embedded debug pane is always there for admins.
+      this._openDebugTab("memory");
     });
     shadow.querySelectorAll(".debug-tab").forEach((b) => {
-      b.addEventListener("click", () => {
-        shadow.querySelectorAll(".debug-tab").forEach((x) => x.classList.remove("active"));
-        b.classList.add("active");
-        this._renderDebugTab(b.getAttribute("data-debug-tab"));
-      });
+      b.addEventListener("click", () => this._selectDebugTab(b.getAttribute("data-debug-tab")));
     });
 
     shadow.getElementById("prompt-input").addEventListener("keydown", (e) => this._onPromptKeydown(e));
