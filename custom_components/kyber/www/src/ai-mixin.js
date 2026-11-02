@@ -21,6 +21,25 @@ function _pauseUnlessStopped(ms, signal) {
   });
 }
 
+// Markdown tables (GFM): a row starts and ends with "|", the second line separates the header.
+const TABLE_ROW_RE = /^\s*\|.*\|\s*$/;
+const TABLE_SEPARATOR_RE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)+\|?\s*$/;
+// A table squeezed into one line: header, "| |", separator, "| |", rows …
+const INLINE_TABLE_RE = /^\s*\|.*\|\s+\|\s*:?-{3,}/;
+// A list item that is only a short bold text: an option the user can pick
+const CHOICE_ITEM_RE = /^\*\*[^*\n]{1,40}\*\*[.:!?]?$/;
+
+/** The cells of a table row, without the outer pipes. */
+export function tableCells(line) {
+  return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+}
+
+/** One line holding a whole table becomes one line per row; any other line stays as it is. */
+export function splitInlineTable(line) {
+  if (!INLINE_TABLE_RE.test(line)) return [line];
+  return line.trim().replace(/^\|/, "").replace(/\|$/, "").split(/\|\s+\|/).map((r) => `| ${r.trim()} |`);
+}
+
 /** A chat request that failed with an HTTP status; `body` is the response text. */
 export class ChatHttpError extends Error {
   constructor(status, body) {
@@ -818,19 +837,24 @@ export const AIMixin = (Base) => class extends Base {
   /**
    * Lightweight markdown-to-DOM renderer.
    * Handles: headings, bullet lists (*, -, +, nested), numbered lists,
-   * **bold** inline (as clickable choice buttons when onChoiceClick is provided),
-   * and paragraphs. Appends rendered nodes directly into `container`.
+   * tables (GFM pipes), **bold** inline and paragraphs. Appends rendered
+   * nodes directly into `container`.
+   *
+   * A list item that is nothing but a short **bold** text is an option the
+   * user can pick: with `onChoiceClick` it becomes a choice button. Bold
+   * elsewhere (labels, paragraphs, table cells) stays bold text, so a click
+   * on "Total:" or "18,41" does not send it as a question.
    */
   _renderMarkdown(text, container, onChoiceClick = null) {
-    const lines = text.split("\n");
+    const lines = text.split("\n").flatMap(splitInlineTable);
     let i = 0;
 
-    const appendInline = (parent, str) => {
+    const appendInline = (parent, str, asChoice = false) => {
       if (!str) return;
       const parts = str.split(/(\*\*[^*\n]+\*\*)/g);
       parts.forEach((part) => {
         const m = part.match(/^\*\*([^*]+)\*\*$/);
-        if (m && onChoiceClick) {
+        if (m && asChoice && onChoiceClick) {
           const btn = document.createElement("button");
           btn.className = "inline-choice";
           btn.textContent = m[1];
@@ -868,15 +892,49 @@ export const AIMixin = (Base) => class extends Base {
           continue;
         }
         const li = document.createElement("li");
-        appendInline(li, match[2]);
+        appendInline(li, match[2], CHOICE_ITEM_RE.test(match[2].trim()));
         list.appendChild(li);
         i++;
       }
       return list;
     };
 
+    const buildTable = () => {
+      const header = tableCells(lines[i]);
+      const aligns = tableCells(lines[i + 1]).map((c) =>
+        c.startsWith(":") && c.endsWith(":") ? "center" : c.endsWith(":") ? "right" : "");
+      i += 2;
+      const wrap = document.createElement("div");
+      wrap.className = "md-table-wrap";
+      const table = document.createElement("table");
+      table.className = "md-table";
+      const row = (cells, tag, parent) => {
+        const tr = document.createElement("tr");
+        header.forEach((_, col) => {
+          const cell = document.createElement(tag);
+          if (aligns[col]) cell.style.textAlign = aligns[col];
+          appendInline(cell, cells[col] || "");
+          tr.appendChild(cell);
+        });
+        parent.appendChild(tr);
+      };
+      row(header, "th", table.createTHead());
+      const body = table.createTBody();
+      while (i < lines.length && TABLE_ROW_RE.test(lines[i])) {
+        row(tableCells(lines[i]), "td", body);
+        i++;
+      }
+      wrap.appendChild(table);
+      return wrap;
+    };
+
     while (i < lines.length) {
       const line = lines[i];
+
+      if (TABLE_ROW_RE.test(line) && TABLE_SEPARATOR_RE.test(lines[i + 1] || "")) {
+        container.appendChild(buildTable());
+        continue;
+      }
 
       const hm = line.match(/^(#{1,4})\s+(.+)/);
       if (hm) {
@@ -893,7 +951,8 @@ export const AIMixin = (Base) => class extends Base {
       if (!line.trim()) { i++; continue; }
 
       const p = document.createElement("p");
-      while (i < lines.length && lines[i].trim() && !/^[#]|^\s*[*\-+]\s|^\s*\d+\./.test(lines[i])) {
+      while (i < lines.length && lines[i].trim() && !/^[#]|^\s*[*\-+]\s|^\s*\d+\./.test(lines[i])
+             && !(TABLE_ROW_RE.test(lines[i]) && TABLE_SEPARATOR_RE.test(lines[i + 1] || ""))) {
         appendInline(p, lines[i].trim());
         p.appendChild(document.createTextNode(" "));
         i++;

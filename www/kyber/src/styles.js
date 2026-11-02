@@ -649,6 +649,22 @@ export const STYLES = `
     color: var(--primary-text-color);
   }
   .chat-message.assistant strong { font-weight: 600; }
+  /* A message built from blocks (cards, paragraphs, lists, tables) keeps no line
+     breaks of its HTML template; pre-wrap is for plain text messages only. */
+  .chat-message:has(> :is(div, p, ul, ol, table, h4, h5, h6)) { white-space: normal; }
+  .md-table-wrap { overflow-x: auto; margin: 6px 0; }
+  .md-table { border-collapse: collapse; font-size: 12px; line-height: 1.4; }
+  .md-table th,
+  .md-table td {
+    border: 1px solid var(--border-color);
+    padding: 4px 8px;
+    text-align: left;
+    vertical-align: top;
+  }
+  .md-table th { font-weight: 600; background: rgba(127, 127, 127, 0.08); }
+  /* The thinking card is its own box; the message around it adds no second frame */
+  #kyber-thinking-bubble { background: none; border: none; padding: 0; max-width: 80%; }
+  #kyber-thinking-bubble .thinking-bubble { max-width: none; margin: 0; }
 
   .chat-message.error {
     background: var(--danger);
