@@ -657,14 +657,26 @@ export const AIMixin = (Base) => class extends Base {
     return "";
   }
 
+  // Display a state the way HA's own UI does (display precision, unit, translated
+  // states); the raw state stays the fallback for a hass object without the formatter.
+  _formatEntityState(stateObj) {
+    if (!stateObj) return "";
+    if (typeof this._hass?.formatEntityState === "function") {
+      try {
+        return this._hass.formatEntityState(stateObj);
+      } catch { /* fall back to the raw state */ }
+    }
+    return stateObj.state || "";
+  }
+
   _entityChip(entityId) {
     const t = this._t || ((k) => k);
     const state = this._hass?.states?.[entityId];
     const domain = entityId.split(".")[0];
     const icon = this._domainIcon(domain);
     const name = state?.attributes?.friendly_name || entityId;
-    const stateVal = state?.state || "";
-    const stateClass = this._stateClass(stateVal);
+    const stateVal = this._formatEntityState(state);
+    const stateClass = this._stateClass(state?.state || "");
     const domainClass = `domain-${domain.replace(/_/g, "-")}`;
     const missingClass = state ? "" : "entity-chip-missing";
     const span = document.createElement("span");
@@ -690,7 +702,7 @@ export const AIMixin = (Base) => class extends Base {
       const entityId = chip.dataset.entityId;
       const state = this._hass.states[entityId];
       if (!state) return;
-      const stateVal = state.state;
+      const stateVal = this._formatEntityState(state);
       const name = state.attributes?.friendly_name || entityId;
       const nameSpan = chip.querySelector(".entity-chip-name");
       const stateSpan = chip.querySelector(".entity-chip-state");
@@ -705,7 +717,7 @@ export const AIMixin = (Base) => class extends Base {
       }
       // Refresh state class
       chip.classList.remove("state-on", "state-off", "state-unavailable");
-      const sc = this._stateClass(stateVal);
+      const sc = this._stateClass(state.state);
       if (sc) chip.classList.add(sc);
       // Entity is now known — remove missing indicator if present
       if (chip.classList.contains("entity-chip-missing")) {
@@ -818,7 +830,7 @@ export const AIMixin = (Base) => class extends Base {
         const icon = this._domainIcon(domain);
         const liveState = this._hass?.states?.[entityId];
         const name = liveState?.attributes?.friendly_name || info.name || entityId.split(".")[1];
-        const stateVal = liveState?.state || info.state || "";
+        const stateVal = this._formatEntityState(liveState) || info.state || "";
         const card = document.createElement("div");
         card.className = "entity-result-card";
         card.title = `${name}\n${entityId}`;

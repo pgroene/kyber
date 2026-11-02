@@ -32,16 +32,16 @@ import {
 // ---------------------------------------------------------------------------
 // Styles
 // ---------------------------------------------------------------------------
-import { STYLES } from "./src/styles.js?v=227";
-import { getT } from "./src/i18n.js?v=24";
-import { UtilsMixin } from "./src/utils-mixin.js?v=105";
-import { SessionMixin } from "./src/session-mixin.js?v=94";
-import { KnowledgeMixin } from "./src/knowledge-mixin.js?v=91";
-import { DebugMixin } from "./src/debug-mixin.js?v=120";
-import { SlashMixin } from "./src/slash-commands-mixin.js?v=101";
-import { EditorMixin } from "./src/editor-mixin.js?v=223";
-import { AIMixin } from "./src/ai-mixin.js?v=134";
-import { PlanCardsMixin } from "./src/plan-cards-mixin.js?v=124";
+import { STYLES } from "./src/styles.js?v=221";
+import { getT } from "./src/i18n.js?v=13";
+import { UtilsMixin } from "./src/utils-mixin.js?v=104";
+import { SessionMixin } from "./src/session-mixin.js?v=91";
+import { KnowledgeMixin } from "./src/knowledge-mixin.js?v=90";
+import { DebugMixin } from "./src/debug-mixin.js?v=117";
+import { SlashMixin } from "./src/slash-commands-mixin.js?v=100";
+import { EditorMixin } from "./src/editor-mixin.js?v=220";
+import { AIMixin } from "./src/ai-mixin.js?v=127";
+import { PlanCardsMixin } from "./src/plan-cards-mixin.js?v=123";
 import { PromptInputMixin } from "./src/prompt-input-mixin.js?v=1";
 
 // ---------------------------------------------------------------------------
@@ -161,7 +161,13 @@ class KyberPanel extends PromptInputMixin(AIMixin(PlanCardsMixin(SlashMixin(Edit
     console.log("[CopilotAssist] connectedCallback - mode:", this._mode);
     if (!this._rendered) {
       this._render();
-    } else if (this._mode === "debug") {
+      return;
+    }
+    // A re-attached element starts with scrollTop 0: put the chat back where the user left it.
+    // Until then a scroll event only reports that reset and must not overwrite the position.
+    this._historyScrollRestorePending = true;
+    requestAnimationFrame(() => this._restoreHistoryScroll());
+    if (this._mode === "debug") {
       // HA reuses panel elements across navigation — re-fetch live backend data
       // so memory/last-turn/status are always fresh when the user arrives.
       this._renderDebugTab(this._debugTab || "memory");
@@ -351,7 +357,35 @@ class KyberPanel extends PromptInputMixin(AIMixin(PlanCardsMixin(SlashMixin(Edit
     if (this._mode !== "debug") this._startStatusPolling();
   }
 
+  // HA may detach or hide the panel while a dialog (e.g. more-info from an entity chip) is
+  // open; the history then loses its scroll position and jumps to the top. Remember the
+  // last position the user saw and restore it once the history is visible again.
+  _bindHistoryScrollMemory(shadow) {
+    const history = shadow.getElementById("chat-history");
+    if (!history) return;
+    const visible = () => this.isConnected && history.clientHeight > 0;
+    history.addEventListener("scroll", () => {
+      if (!visible() || this._historyScrollRestorePending) return;
+      this._historyScroll = {
+        top: history.scrollTop,
+        atBottom: history.scrollHeight - history.scrollTop - history.clientHeight < 4,
+      };
+    }, { passive: true });
+    if (typeof ResizeObserver === "function") {
+      new ResizeObserver(() => { if (visible()) this._restoreHistoryScroll(); }).observe(history);
+    }
+  }
+
+  _restoreHistoryScroll() {
+    const history = this.shadowRoot?.getElementById("chat-history");
+    const saved = this._historyScroll;
+    if (!history || history.clientHeight === 0) return;
+    this._historyScrollRestorePending = false;
+    if (saved) history.scrollTop = saved.atBottom ? history.scrollHeight : saved.top;
+  }
+
   _bindEvents(shadow) {
+    this._bindHistoryScrollMemory(shadow);
     shadow.getElementById("warning-banner-close").addEventListener("click", () => this._clearWarningBanner());
 
     shadow.getElementById("btn-save").addEventListener("click", () => {

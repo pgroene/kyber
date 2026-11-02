@@ -301,3 +301,60 @@ describe("_refreshEntityChips", () => {
     expect(newChip.querySelector(".entity-chip-warn")).toBeNull();
   });
 });
+
+// ---------------------------------------------------------------------------
+// State formatting — HA's formatEntityState (display precision, unit)
+// ---------------------------------------------------------------------------
+describe("_entityChip — state formatting", () => {
+  const METER = {
+    "sensor.grid_import": {
+      state: "4321.0987654321",
+      attributes: { friendly_name: "Grid import", unit_of_measurement: "kWh" },
+    },
+  };
+  const formatEntityState = vi.fn((s) => `${Number(s.state).toFixed(2)} ${s.attributes.unit_of_measurement}`);
+
+  it("shows the state formatted by hass.formatEntityState", () => {
+    const el = makeUnrenderedPanel({ states: METER, formatEntityState });
+    const chip = el._entityChip("sensor.grid_import");
+    expect(chip.querySelector(".entity-chip-state").textContent).toBe("4321.10 kWh");
+  });
+
+  it("keeps the state class based on the raw state", () => {
+    const el = makeUnrenderedPanel({
+      states: { "light.kitchen": KNOWN_STATES["light.kitchen"] },
+      formatEntityState: () => "Ein",
+    });
+    const chip = el._entityChip("light.kitchen");
+    expect(chip.querySelector(".entity-chip-state").textContent).toBe("Ein");
+    expect(chip.classList.contains("state-on")).toBe(true);
+  });
+
+  it("falls back to the raw state without a formatter", () => {
+    const el = makeUnrenderedPanel({ states: METER });
+    const chip = el._entityChip("sensor.grid_import");
+    expect(chip.querySelector(".entity-chip-state").textContent).toBe("4321.0987654321");
+  });
+
+  it("falls back to the raw state when the formatter throws", () => {
+    const el = makeUnrenderedPanel({ states: METER, formatEntityState: () => { throw new Error("x"); } });
+    const chip = el._entityChip("sensor.grid_import");
+    expect(chip.querySelector(".entity-chip-state").textContent).toBe("4321.0987654321");
+  });
+
+  it("formats the state on a live refresh", () => {
+    const el = makeUnrenderedPanel({ states: { ...METER }, formatEntityState });
+    const root = document.createElement("div");
+    root.appendChild(el._entityChip("sensor.grid_import"));
+    Object.defineProperty(el, "shadowRoot", { value: root });
+    el._hass.states["sensor.grid_import"] = { ...METER["sensor.grid_import"], state: "4322.5" };
+    el._refreshEntityChips();
+    expect(root.querySelector(".entity-chip-state").textContent).toBe("4322.50 kWh");
+  });
+
+  it("formats live states in the tool result grid", () => {
+    const el = makeUnrenderedPanel({ states: METER, formatEntityState });
+    const grid = el._buildEntityResultGrid(JSON.stringify({ "sensor.grid_import": { state: "1" } }));
+    expect(grid.querySelector(".erc-state").textContent).toBe("4321.10 kWh");
+  });
+});

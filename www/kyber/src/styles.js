@@ -761,6 +761,20 @@ export const STYLES = `
     opacity: 0.7;
     margin-left: 2px;
   }
+  /* The plan-card chip rules further down cap width and name for table rows; a chip in
+     chat text shows the full name and only shortens when it is wider than the bubble. */
+  .chat-message .entity-chip {
+    max-width: 100%;
+    cursor: pointer;
+  }
+  .chat-message .entity-chip .entity-chip-name {
+    max-width: none;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .chat-message .entity-chip .entity-chip-icon,
+  .chat-message .entity-chip .entity-chip-state { flex-shrink: 0; }
 
   /* Entity grid in tool result previews */
   .entity-result-grid {
