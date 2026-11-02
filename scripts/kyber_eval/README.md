@@ -98,8 +98,12 @@ start state plus the calls (climate, light, cover, switch-like domains,
 `input_datetime.set_datetime`).
 
 For automations that depend on the date or a time trigger, `at` freezes the
-clock at a local time in the case's `time_zone`; a `wait` then moves it on
-and fires the time triggers it passes. Start entities in the state
+clock at a local time in the case's `time_zone`; a `wait` then moves it on a
+minute at a time, so each time trigger fires at its own time. `count` grades
+several days at once: it counts the steps whose resulting state matches an
+outcome (`min`/`max`), so seven `wait: 86400` steps check a weekly rule.
+Helper services also change the helper's state in Home Assistant, so the
+automation reads its own last value the next day. Start entities in the state
 that fits the situation before the change, so "nothing happened" only passes
 where it is the right answer. Where the request leaves a choice open, list
 both outcomes.

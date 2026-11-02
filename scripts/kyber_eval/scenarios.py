@@ -21,13 +21,20 @@ Scenario format (one entry of a case's ``scenarios`` list)::
     expect:                      # entity -> list of accepted outcomes
       climate.thermostat:
         - {state: heat, temperature: 20.5}
+    count:                       # optional; how many steps end in an outcome
+      climate.thermostat:
+        - {state: heat, min: 1, max: 2}
 
 Outcome keys are compared with the simulated end state: ``state`` plus any
 attribute the services set (``temperature``, ``brightness_pct``, ``position``).
 ``input_number.set_value``, ``input_select.select_option`` and
-``input_datetime.set_datetime`` set the state. Numbers match within 0.01.
+``input_datetime.set_datetime`` set the state; for these helpers the new
+state is also written to Home Assistant, so later runs read it. Numbers match
+within 0.01.
 
-Without ``at`` the clock runs as usual. With it, templates see that date
+``count`` looks at the state after each ``when`` step, so seven ``wait: 86400``
+steps grade seven days of a daily automation, whether it writes every day or
+only on a change. Without ``at`` the clock runs as usual. With it, templates see that date
 (``now().month``) in the case's time zone and time triggers fire when a
 ``wait`` passes their time.
 """
@@ -45,6 +52,8 @@ from homeassistant.util import dt as dt_util
 
 REJECTED = "rejected"
 _SERVICE_RE = re.compile(r'"(?:action|service)":\s*"([a-z_]+)\.([a-z0-9_]+)"')
+_HELPERS = ("input_number", "input_select", "input_datetime", "input_boolean", "input_text")
+_CLOCK_STEP_SEC = 60.0
 
 
 @dataclass
@@ -118,7 +127,7 @@ def _apply(domain: str, service: str, data: dict, current: dict) -> dict:
             out["position"] = float(data.get("position"))
             out["state"] = "closed" if out["position"] == 0 else "open"
         return out
-    if (domain, service) == ("input_number", "set_value"):
+    if service == "set_value" and domain in ("input_number", "input_text"):
         out["state"] = data.get("value")
         return out
     if (domain, service) == ("input_select", "select_option"):
@@ -184,14 +193,29 @@ async def _play(hass: HomeAssistant, automation: dict, scenario: dict, home_stat
     set_states(hass, home_states or {})
     set_states(hass, scenario.get("given") or {})
     expect: dict[str, list[dict]] = scenario.get("expect") or {}
+    count: dict[str, list[dict]] = scenario.get("count") or {}
+    watched = {**expect, **count}
 
     calls: list[tuple[str, dict]] = []
 
     async def record(call: ServiceCall) -> None:
         calls.append((f"{call.domain}.{call.service}", dict(call.data)))
+        if call.domain in _HELPERS:
+            # A helper's new value is what the automation reads next time, so it is written back.
+            for entity_id in _targets(dict(call.data)):
+                st = hass.states.get(entity_id)
+                current = {"state": st.state if st else None}
+                new = _apply(call.domain, call.service, dict(call.data), current)
+                attrs = dict(st.attributes) if st else {}
+                if call.domain == "input_datetime":
+                    stamp = dt_util.parse_datetime(str(new["state"]))
+                    if stamp is not None:
+                        attrs["timestamp"] = dt_util.as_timestamp(stamp.replace(
+                            tzinfo=stamp.tzinfo or dt_util.get_default_time_zone()))
+                hass.states.async_set(entity_id, str(new["state"]), attrs)
 
     wanted = {m.groups() for m in _SERVICE_RE.finditer(json.dumps(automation, default=str))}
-    for domain in {e.split(".", 1)[0] for e in expect}:
+    for domain in {e.split(".", 1)[0] for e in watched}:
         for service in ("turn_on", "turn_off", "toggle", "set_hvac_mode", "set_temperature",
                         "open_cover", "close_cover", "set_cover_position"):
             wanted.add((domain, service))
@@ -208,36 +232,61 @@ async def _play(hass: HomeAssistant, automation: dict, scenario: dict, home_stat
     if not loaded or all(st is None or st.state == "unavailable" for st in loaded):
         return ScenarioResult(name, False, problem="Home Assistant rejected the automation")
     start = {}
-    for entity_id in expect:
+    for entity_id in watched:
         st = hass.states.get(entity_id)
         start[entity_id] = {"state": st.state if st else None, **(dict(st.attributes) if st else {})}
     calls.clear()  # only what the steps cause counts
+    samples: list[dict[str, dict]] = []  # simulated states after each step
 
     for step in scenario.get("when") or []:
         if "set" in step:
             set_states(hass, step["set"])
         if "wait" in step:
             if clock is not None:
-                clock.tick(timedelta(seconds=float(step["wait"])))
-                async_fire_time_changed(hass, dt_util.utcnow())
+                # A minute at a time, so a trigger fires at its own time and its templates see that time.
+                left = float(step["wait"])
+                while left > 0:
+                    clock.tick(timedelta(seconds=min(_CLOCK_STEP_SEC, left)))
+                    left -= _CLOCK_STEP_SEC
+                    async_fire_time_changed(hass, dt_util.utcnow())
+                    await hass.async_block_till_done()
             else:
                 async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=float(step["wait"])))
         if step.get("run"):
             for entity_id in hass.states.async_entity_ids("automation"):
                 await hass.services.async_call("automation", "trigger", {"entity_id": entity_id}, blocking=True)
         await hass.async_block_till_done()
+        samples.append(_simulate(start, calls))
     # Detach the triggers: a time trigger would otherwise leave tomorrow's timer behind.
     for entity_id in hass.states.async_entity_ids("automation"):
         await hass.services.async_call("automation", "turn_off", {"entity_id": entity_id}, blocking=True)
 
-    end: dict[str, dict] = {e: dict(s) for e, s in start.items()}
+    end = _simulate(start, calls)
+    passed = all(any(_matches(end[e], o) for o in outcomes) for e, outcomes in expect.items())
+    problems = []
+    for entity_id, rules in count.items():
+        seen = [sample[entity_id] for sample in samples]
+        for rule in rules:
+            outcome = {k: v for k, v in rule.items() if k not in ("min", "max")}
+            hits = sum(1 for state in seen if _matches(state, outcome))
+            if not rule.get("min", 0) <= hits <= rule.get("max", len(seen)):
+                problems.append(f"{entity_id} {outcome}: {hits} of {len(seen)} steps")
+    result = ScenarioResult(name, passed and not problems, {e: _short(s) for e, s in end.items()}, calls,
+                            "; ".join(problems))
+    if count:
+        result.end_states["steps"] = [{e: sample[e].get("state") for e in count} for sample in samples]
+    return result
+
+
+def _simulate(start: dict[str, dict], calls: list[tuple[str, dict]]) -> dict[str, dict]:
+    """The watched entities' states after ``calls``, starting from ``start``."""
+    end = {e: dict(s) for e, s in start.items()}
     for svc, data in calls:
         domain, service = svc.split(".", 1)
         for entity_id in _targets(data):
             if entity_id in end:
                 end[entity_id] = _apply(domain, service, data, end[entity_id])
-    passed = all(any(_matches(end[e], o) for o in outcomes) for e, outcomes in expect.items())
-    return ScenarioResult(name, passed, {e: _short(s) for e, s in end.items()}, calls)
+    return end
 
 
 def _short(state: dict) -> dict:
