@@ -118,6 +118,12 @@ def test_case_file_includes_automations_from_files():
     assert len(case.scenarios) == 13
 
 
+def test_case_time_zone_is_optional(tmp_path):
+    assert load_case(CASE).time_zone is None
+    case = load_case(_write(tmp_path / "c.yaml", "time_zone: Europe/Amsterdam\n"))
+    assert case.time_zone == "Europe/Amsterdam"
+
+
 def test_an_automation_needs_an_id(tmp_path):
     with pytest.raises(ValueError, match="needs an id"):
         load_case(_write(tmp_path / "c.yaml", "home:\n  automations:\n    - {alias: x}\n"))

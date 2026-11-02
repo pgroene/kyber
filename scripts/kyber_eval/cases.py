@@ -5,6 +5,7 @@ result behaves::
 
     name: heating_livingroom
     request: "/automation.kyber_livingroom_heating please review this automation and fix what is wrong."
+    time_zone: Europe/Amsterdam      # optional; the house's time zone (scenarios with ``at`` use it)
     bundle: bundles/example          # optional; directory of an unpacked debug bundle
     home:
       states:                        # entity -> state or {state, attributes}
@@ -36,6 +37,7 @@ class Case:
     request: str = ""
     mode: str = "kyber"
     bundle: Path | None = None
+    time_zone: str | None = None
     states: dict[str, Any] = field(default_factory=dict)
     automations: list[dict] = field(default_factory=list)
     automation_entities: dict[str, str] = field(default_factory=dict)  # entity_id -> config id
@@ -75,6 +77,7 @@ def load_case(path: str | Path) -> Case:
         request=data.get("request", ""),
         mode=data.get("mode", "kyber"),
         bundle=(base / bundle).resolve() if bundle else None,
+        time_zone=data.get("time_zone"),
         states=home.get("states") or {},
         automations=automations,
         automation_entities=entities,

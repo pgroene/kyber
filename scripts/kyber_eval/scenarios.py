@@ -9,20 +9,27 @@ that does nothing only passes when "nothing" is an accepted outcome.
 Scenario format (one entry of a case's ``scenarios`` list)::
 
     name: mode Off -> Auto in a heating block
+    at: "2025-11-03 06:59:50"    # optional; the clock (local time) is frozen here
     given:                       # on top of the case's home states
       input_select.heating_mode: "Off"
       schedule.heating: {state: "on", attributes: {mode: Auto}}
       climate.thermostat: {state: "off"}
     when:                        # steps after the automation is loaded
       - set: {input_select.heating_mode: Auto}
-      - wait: 125                # seconds; fires the time change
+      - wait: 125                # seconds; moves a frozen clock and fires the time change
+      - run: true                # runs the automation by hand, like "Run actions" in the UI
     expect:                      # entity -> list of accepted outcomes
       climate.thermostat:
         - {state: heat, temperature: 20.5}
 
 Outcome keys are compared with the simulated end state: ``state`` plus any
 attribute the services set (``temperature``, ``brightness_pct``, ``position``).
-Numbers match within 0.01.
+``input_number.set_value``, ``input_select.select_option`` and
+``input_datetime.set_datetime`` set the state. Numbers match within 0.01.
+
+Without ``at`` the clock runs as usual. With it, templates see that date
+(``now().month``) in the case's time zone and time triggers fire when a
+``wait`` passes their time.
 """
 from __future__ import annotations
 
@@ -111,6 +118,19 @@ def _apply(domain: str, service: str, data: dict, current: dict) -> dict:
             out["position"] = float(data.get("position"))
             out["state"] = "closed" if out["position"] == 0 else "open"
         return out
+    if (domain, service) == ("input_number", "set_value"):
+        out["state"] = data.get("value")
+        return out
+    if (domain, service) == ("input_select", "select_option"):
+        out["state"] = data.get("option")
+        return out
+    if (domain, service) == ("input_datetime", "set_datetime"):
+        if "timestamp" in data:
+            out["state"] = dt_util.as_local(dt_util.utc_from_timestamp(float(data["timestamp"]))).strftime(
+                "%Y-%m-%d %H:%M:%S")
+        else:
+            out["state"] = data.get("datetime") or " ".join(str(data[k]) for k in ("date", "time") if k in data)
+        return out
     if service in ("turn_on", "turn_off"):
         out["state"] = service[5:]
     elif service == "toggle":
@@ -136,8 +156,26 @@ def _matches(end: dict, outcome: dict) -> bool:
 
 async def run_scenario(
     hass: HomeAssistant, automation: dict, scenario: dict, home_states: dict | None = None,
+    time_zone: str | None = None,
 ) -> ScenarioResult:
     """Load ``automation`` into a fresh hass and play ``scenario``; one scenario per hass."""
+    if time_zone:
+        await hass.config.async_set_time_zone(time_zone)
+    if "at" not in scenario:
+        return await _play(hass, automation, scenario, home_states, None)
+    import freezegun
+
+    at = dt_util.parse_datetime(str(scenario["at"]))
+    if at is None:
+        raise ValueError(f"scenario {scenario.get('name')!r}: 'at' is not a date and time: {scenario['at']!r}")
+    if at.tzinfo is None:
+        at = at.replace(tzinfo=dt_util.get_default_time_zone())
+    with freezegun.freeze_time(dt_util.as_utc(at)) as clock:
+        return await _play(hass, automation, scenario, home_states, clock)
+
+
+async def _play(hass: HomeAssistant, automation: dict, scenario: dict, home_states: dict | None,
+                clock: Any) -> ScenarioResult:
     from pytest_homeassistant_custom_component.common import (
         async_fire_time_changed,
     )
@@ -179,8 +217,18 @@ async def run_scenario(
         if "set" in step:
             set_states(hass, step["set"])
         if "wait" in step:
-            async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=float(step["wait"])))
+            if clock is not None:
+                clock.tick(timedelta(seconds=float(step["wait"])))
+                async_fire_time_changed(hass, dt_util.utcnow())
+            else:
+                async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=float(step["wait"])))
+        if step.get("run"):
+            for entity_id in hass.states.async_entity_ids("automation"):
+                await hass.services.async_call("automation", "trigger", {"entity_id": entity_id}, blocking=True)
         await hass.async_block_till_done()
+    # Detach the triggers: a time trigger would otherwise leave tomorrow's timer behind.
+    for entity_id in hass.states.async_entity_ids("automation"):
+        await hass.services.async_call("automation", "turn_off", {"entity_id": entity_id}, blocking=True)
 
     end: dict[str, dict] = {e: dict(s) for e, s in start.items()}
     for svc, data in calls:

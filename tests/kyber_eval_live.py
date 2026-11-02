@@ -83,8 +83,10 @@ def _set_up_house(hass: HomeAssistant, case: Case) -> None:
 
 
 @pytest.fixture
-def house(hass: HomeAssistant):
+async def house(hass: HomeAssistant):
     """The case's house; service descriptions for its domains, as a real HA has them."""
+    if CASE.time_zone:
+        await hass.config.async_set_time_zone(CASE.time_zone)
     _set_up_house(hass, CASE)
     with described({e.split(".", 1)[0] for e in CASE.states}):
         yield hass
@@ -231,7 +233,7 @@ def _grade_params() -> list:
 async def test_scenario(hass: HomeAssistant, config_file: Path, index: int) -> None:
     scenario = CASE.scenarios[index]
     automation = yaml.safe_load(config_file.read_text(encoding="utf-8"))
-    result = await run_scenario(hass, automation, scenario, CASE.states)
+    result = await run_scenario(hass, automation, scenario, CASE.states, CASE.time_zone)
     grades = config_file.parent / "grades"
     grades.mkdir(exist_ok=True)
     (grades / f"{index:03d}.json").write_text(json.dumps(result.as_dict(), ensure_ascii=False, default=str),

@@ -90,10 +90,16 @@ debug bundle for `--mode bundle`.
 ## Scenarios
 
 See `scenarios.py`. A scenario sets `given` states, loads the automation,
-plays `when` steps (`set` states, `wait` seconds) and compares the end state
-of each entity in `expect` with the accepted outcomes. Calls are recorded, not
-executed; the end state follows from the start state plus the calls
-(climate, light, cover, switch-like domains). Start entities in the state
+plays `when` steps (`set` states, `wait` seconds, `run` the automation by
+hand) and compares the end state of each entity in `expect` with the accepted
+outcomes. Calls are recorded, not executed; the end state follows from the
+start state plus the calls (climate, light, cover, switch-like domains,
+`input_number.set_value`, `input_select.select_option`,
+`input_datetime.set_datetime`).
+
+For automations that depend on the date or a time trigger, `at` freezes the
+clock at a local time in the case's `time_zone`; a `wait` then moves it on
+and fires the time triggers it passes. Start entities in the state
 that fits the situation before the change, so "nothing happened" only passes
 where it is the right answer. Where the request leaves a choice open, list
 both outcomes.
