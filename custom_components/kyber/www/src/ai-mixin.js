@@ -7,6 +7,20 @@ export const CHAT_SETTINGS_MAX_AGE_MS = 30_000;
 export const STREAMED_STATUS_KEY = "_http_status";
 const CHAT_ERROR_MAX_CHARS = 250;
 
+/** Wait `ms`, or less if `signal` aborts first; leaves no timer behind. */
+function _pauseUnlessStopped(ms, signal) {
+  return new Promise((resolve) => {
+    if (signal.aborted) return resolve();
+    const done = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    signal.addEventListener("abort", done);
+  });
+}
+
 /** A chat request that failed with an HTTP status; `body` is the response text. */
 export class ChatHttpError extends Error {
   constructor(status, body) {
@@ -358,8 +372,9 @@ export const AIMixin = (Base) => class extends Base {
     this._showThinking();
     const requestId = (crypto.randomUUID && crypto.randomUUID()) || (Date.now() + "-" + Math.random().toString(36).slice(2));
 
-    // chatDone is hoisted above try so the finally block can stop the progress poll
-    let chatDone = false;
+    // The progress poll lives exactly as long as the request: aborting this
+    // ends it at once, also mid-request or mid-pause (the finally block does).
+    const pollStop = new AbortController();
     let chatTimeoutId = null;
     let answered = false;
 
@@ -428,13 +443,13 @@ export const AIMixin = (Base) => class extends Base {
       });
 
       // Poll progress while the main request is in flight
-      this._pollProgress(requestId, () => chatDone).catch((err) => {
+      this._pollProgress(requestId, pollStop.signal).catch((err) => {
         console.error("[kyber] poll progress crashed", err);
       });
       console.debug("[kyber] started progress polling for", requestId);
 
       const resp = await resp_promise;
-      chatDone = true;
+      pollStop.abort();
       if (stale()) return;
 
       if (resp.status === 429) {
@@ -557,7 +572,7 @@ export const AIMixin = (Base) => class extends Base {
       }
       this._setStatus(msg, "error");
     } finally {
-      chatDone = true; // always stop the progress poll, even on error/abort
+      pollStop.abort(); // always stop the progress poll, even on error/abort
       clearTimeout(chatTimeoutId);
       if (this._chatRequest === req) this._chatRequest = null;
       if (!stale()) {
@@ -1681,13 +1696,21 @@ export const AIMixin = (Base) => class extends Base {
     }
   }
 
-  async _pollProgress(requestId, isDone) {
+  /**
+   * Poll the progress events of a running turn until `stop` (an AbortSignal)
+   * fires. The signal also cancels a poll in flight and cuts the pause short,
+   * so nothing of the poll runs on after the turn.
+   */
+  async _pollProgress(requestId, stop) {
     let cursor = 0;
     let polls = 0;
     let consecutiveFails = 0;
-    while (!isDone() && this._pollAllowed()) {
+    while (!stop.aborted && this._pollAllowed()) {
       try {
-        const r = await this._hass.fetchWithAuth(`/api/kyber/progress?id=${encodeURIComponent(requestId)}&since=${cursor}`);
+        const r = await this._hass.fetchWithAuth(
+          `/api/kyber/progress?id=${encodeURIComponent(requestId)}&since=${cursor}`,
+          { signal: stop },
+        );
         if (this._noteAuthRejected(r)) {
           console.warn("[kyber] progress poll stopped: 401 unauthorized");
           return;
@@ -1714,11 +1737,12 @@ export const AIMixin = (Base) => class extends Base {
           }
         }
       } catch (err) {
+        if (stop.aborted) break; // the turn ended while this poll was in flight
         consecutiveFails += 1;
         console.warn("[kyber] progress poll error", err);
         if (consecutiveFails >= 5) return;
       }
-      await new Promise((res) => setTimeout(res, 200));
+      await _pauseUnlessStopped(200, stop);
     }
     console.debug("[kyber] progress polling stopped after", polls, "polls");
   }

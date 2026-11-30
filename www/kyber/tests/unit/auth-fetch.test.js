@@ -81,10 +81,10 @@ describe("progress poll and 401", () => {
   it("stops on a 401 and skips later polls with the same token", async () => {
     const { element, hass } = makePanel();
     hass.fetchWithAuth = vi.fn().mockResolvedValue({ ok: false, status: 401 });
-    await element._pollProgress("req-1", () => false);
+    await element._pollProgress("req-1", new AbortController().signal);
     expect(hass.fetchWithAuth).toHaveBeenCalledTimes(1);
 
-    await element._pollProgress("req-2", () => false);
+    await element._pollProgress("req-2", new AbortController().signal);
     expect(hass.fetchWithAuth).toHaveBeenCalledTimes(1);
   });
 });
