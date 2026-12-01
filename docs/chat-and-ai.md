@@ -47,7 +47,23 @@ The AI understands **natural language** and **multiple languages**. If you refer
 
 ![Prompt filled, ready to send](images/02-prompt-filled.png)
 
-> **Tip:** Press `↑` / `↓` in the prompt box to navigate through your previous messages, just like a shell.
+### Typing while Kyber answers
+
+You can keep typing while an answer is running. A prompt sent meanwhile is **queued**: it appears dimmed above the prompt box, marked *waiting*. When the answer is done, all queued prompts go to the AI together as one turn, but they show up as separate bubbles in the chat. Only one request runs at a time.
+
+| Key / control | Effect |
+|---|---|
+| `↑` on an empty prompt box | Takes the queued prompts back into the box for editing |
+| `×` on a queued prompt | Removes it from the queue |
+| `Esc` (or **Cancel** in the thinking bubble) | Cancels the running answer; queued prompts move back into the box |
+
+If the answer fails (error, timeout, rate limit), the queued prompts also move back into the box instead of being sent, and the error bubble offers **Retry** for the prompt that failed. Suggestion chips, clarify options and the YAML-error help send their text without touching what you are typing; during an answer they are queued like a typed prompt. Slash commands run at once, also during an answer.
+
+### Prompt history
+
+Press `↑` / `↓` in the prompt box to recall what you typed earlier, slash commands included, like a shell history. `↑` acts when the cursor is on the first line and `↓` when it is on the last, so multi-line text stays editable; going past the newest entry brings back your draft. While the entity autocomplete list is open, the arrow keys belong to the list.
+
+The prompt history is stored per chat session in Home Assistant (last 100 prompts, a direct repeat kept once). It is separate from the conversation history the AI sees: compaction does not shorten it, and **Clear history** / `/reset` leaves it in place. Deleting a session deletes its prompt history.
 
 After sending, the AI reply appears as an assistant bubble:
 
@@ -227,6 +243,8 @@ Use the **Clear history** button in the chat toolbar to reset the current user's
 - the visible chat messages in the panel
 - in-memory `_chatHistory`
 - persisted history and compacted summary in HA storage for that user
+
+An answer still running is dropped, and prompts waiting in the queue move back into the prompt box. The same happens on `/session new`, `/session switch` and `/session delete`, so a late answer or a summary never lands in another conversation.
 
 ### History window
 

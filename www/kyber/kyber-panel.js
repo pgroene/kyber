@@ -32,21 +32,22 @@ import {
 // ---------------------------------------------------------------------------
 // Styles
 // ---------------------------------------------------------------------------
-import { STYLES } from "./src/styles.js?v=219";
-import { getT } from "./src/i18n.js?v=11";
+import { STYLES } from "./src/styles.js?v=220";
+import { getT } from "./src/i18n.js?v=12";
 import { UtilsMixin } from "./src/utils-mixin.js?v=103";
-import { SessionMixin } from "./src/session-mixin.js?v=90";
+import { SessionMixin } from "./src/session-mixin.js?v=91";
 import { KnowledgeMixin } from "./src/knowledge-mixin.js?v=90";
 import { DebugMixin } from "./src/debug-mixin.js?v=116";
-import { SlashMixin } from "./src/slash-commands-mixin.js?v=99";
-import { EditorMixin } from "./src/editor-mixin.js?v=218";
-import { AIMixin } from "./src/ai-mixin.js?v=125";
+import { SlashMixin } from "./src/slash-commands-mixin.js?v=100";
+import { EditorMixin } from "./src/editor-mixin.js?v=219";
+import { AIMixin } from "./src/ai-mixin.js?v=126";
 import { PlanCardsMixin } from "./src/plan-cards-mixin.js?v=122";
+import { PromptInputMixin } from "./src/prompt-input-mixin.js?v=1";
 
 // ---------------------------------------------------------------------------
 // Custom Element
 // ---------------------------------------------------------------------------
-class KyberPanel extends AIMixin(PlanCardsMixin(SlashMixin(EditorMixin(DebugMixin(KnowledgeMixin(SessionMixin(UtilsMixin(HTMLElement)))))))) {
+class KyberPanel extends PromptInputMixin(AIMixin(PlanCardsMixin(SlashMixin(EditorMixin(DebugMixin(KnowledgeMixin(SessionMixin(UtilsMixin(HTMLElement))))))))) {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
@@ -72,9 +73,15 @@ class KyberPanel extends AIMixin(PlanCardsMixin(SlashMixin(EditorMixin(DebugMixi
     this._acItems = [];
     this._acIndex = -1;
     this._acToken = "";
-    // Input history navigation (like a shell: Up/Down when no autocomplete)
+    // Prompt history of the session, recalled with Up/Down (prompt-input-mixin.js)
+    this._promptHistory = [];
     this._historyNav = -1; // -1 = not browsing
     this._historyDraft = ""; // saves the current draft when browsing starts
+    // The one running chat request ({abort, gen}) and the prompts typed meanwhile
+    this._chatRequest = null;
+    this._promptQueue = [];
+    // Bumped by reset and session changes; results of an older generation are dropped
+    this._chatGen = 0;
     // Autopilot mode — auto-executes proposals without user clicking Execute
     this._autopilot = false;
     // Editor mode: "automation" | "dashboard"
@@ -107,7 +114,8 @@ class KyberPanel extends AIMixin(PlanCardsMixin(SlashMixin(EditorMixin(DebugMixi
         this._checkChatReviewQueue();
       }
     } else {
-      if (!this._historyRestored) this._restorePersistedHistory();
+      // One load at a time: HA sets hass on every state change
+      if (!this._historyRestored && !this._historyRestoring) this._restorePersistedHistory();
       if (!this._editorRestored && hass?.auth?.data?.access_token) {
         this._restoreEditorState().catch(() => {});
       }
@@ -215,6 +223,7 @@ class KyberPanel extends AIMixin(PlanCardsMixin(SlashMixin(EditorMixin(DebugMixi
           <div class="chat-history" id="chat-history">
             <div class="chat-message assistant">${this._DEFAULT_GREETING}</div>
           </div>
+          <div class="prompt-queue" id="prompt-queue" hidden></div>
           <div class="chat-input-area" style="position:relative;">
             <div class="autocomplete-list" id="ac-list"></div>
             <textarea id="prompt-input" placeholder="${this._t("placeholder")}" rows="3"></textarea>
@@ -454,96 +463,10 @@ class KyberPanel extends AIMixin(PlanCardsMixin(SlashMixin(EditorMixin(DebugMixi
       });
     });
 
-    shadow.getElementById("prompt-input").addEventListener("keydown", (e) => {
-      e.stopPropagation();
-      // Route arrow keys + Enter/Escape to autocomplete when list is open
-      if (this._acItems.length > 0) {
-        if (e.key === "ArrowDown") {
-          e.preventDefault();
-          this._acIndex = Math.min(this._acIndex + 1, this._acItems.length - 1);
-          this._updateAcActive();
-          return;
-        }
-        if (e.key === "ArrowUp") {
-          e.preventDefault();
-          this._acIndex = Math.max(this._acIndex - 1, 0);
-          this._updateAcActive();
-          return;
-        }
-        if (e.key === "Enter" && !e.shiftKey) {
-          e.preventDefault();
-          if (this._acIndex >= 0) {
-            const item = this._acItems[this._acIndex];
-            const list = this.shadowRoot.getElementById("ac-list");
-            const el = list?.querySelector(`[data-idx="${this._acIndex}"]`);
-            this._applyAcItem(item.entity_id, el?.dataset.replaceAll === "true");
-          } else {
-            this._closeAc();
-            this._askAI();
-          }
-          return;
-        }
-        if (e.key === "Escape") {
-          e.preventDefault();
-          this._closeAc();
-          return;
-        }
-        if (e.key === "Tab") {
-          e.preventDefault();
-          const idx = this._acIndex >= 0 ? this._acIndex : 0;
-          const item = this._acItems[idx];
-          const list = this.shadowRoot.getElementById("ac-list");
-          const el = list?.querySelector(`[data-idx="${idx}"]`);
-          this._applyAcItem(item.entity_id, el?.dataset.replaceAll === "true");
-          return;
-        }
-      }
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        this._historyNav = -1;
-        this._historyDraft = "";
-        this._askAI();
-      }
-
-      // ── Shell-style input history (Up/Down when no autocomplete) ──────
-      if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-        const userMsgs = this._chatHistory
-          .filter((m) => m.role === "user")
-          .map((m) => m.content);
-        if (userMsgs.length === 0) return;
-
-        const textarea = this.shadowRoot.getElementById("prompt-input");
-
-        if (e.key === "ArrowUp") {
-          e.preventDefault();
-          if (this._historyNav === -1) {
-            // Save current draft and start at most recent
-            this._historyDraft = textarea.value;
-            this._historyNav = userMsgs.length - 1;
-          } else {
-            this._historyNav = Math.max(0, this._historyNav - 1);
-          }
-          textarea.value = userMsgs[this._historyNav];
-          textarea.setSelectionRange(textarea.value.length, textarea.value.length);
-        } else {
-          e.preventDefault();
-          if (this._historyNav === -1) return;
-          if (this._historyNav >= userMsgs.length - 1) {
-            // Reached the end — restore draft
-            this._historyNav = -1;
-            textarea.value = this._historyDraft;
-            this._historyDraft = "";
-          } else {
-            this._historyNav += 1;
-            textarea.value = userMsgs[this._historyNav];
-          }
-          textarea.setSelectionRange(textarea.value.length, textarea.value.length);
-        }
-      }
-    });
+    shadow.getElementById("prompt-input").addEventListener("keydown", (e) => this._onPromptKeydown(e));
 
     shadow.getElementById("prompt-input").addEventListener("input", (e) => {
-      this._historyNav = -1; // typing breaks history browsing
+      this._resetHistoryNav(); // typing breaks history browsing
       this._onPromptInput(e.target);
     });
 

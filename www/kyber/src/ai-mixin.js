@@ -7,6 +7,20 @@ export const CHAT_SETTINGS_MAX_AGE_MS = 30_000;
 export const STREAMED_STATUS_KEY = "_http_status";
 const CHAT_ERROR_MAX_CHARS = 250;
 
+/** Wait `ms`, or less if `signal` aborts first; leaves no timer behind. */
+function _pauseUnlessStopped(ms, signal) {
+  return new Promise((resolve) => {
+    if (signal.aborted) return resolve();
+    const done = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    signal.addEventListener("abort", done);
+  });
+}
+
 /** A chat request that failed with an HTTP status; `body` is the response text. */
 export class ChatHttpError extends Error {
   constructor(status, body) {
@@ -249,71 +263,82 @@ export const AIMixin = (Base) => class extends Base {
     }
   }
 
-  async _askAI() {
+  /**
+   * Run a slash command that the panel handles itself (no chat request).
+   * Returns a promise when `prompt` was such a command, otherwise null.
+   */
+  _runSlashCommand(prompt) {
     const t = this._t || ((k) => k);
-    const promptInput = this.shadowRoot.getElementById("prompt-input");
-    const prompt = promptInput.value.trim();
-    if (!prompt) return;
-
-    // ── Slash commands ────────────────────────────────────────────
     const slashMatch = prompt.match(/^\/(\w+)(?:\s+(.*))?$/i);
-    if (slashMatch) {
-      const cmd = slashMatch[1].toLowerCase();
-      const argStr = (slashMatch[2] || "").trim();
-      if (cmd === "autopilot") {
-        const arg = argStr.toLowerCase();
-        promptInput.value = "";
-        if (arg === "help") { this._showHelp("autopilot"); return; }
-        if (arg === "on") {
-          this._autopilot = true;
-          this._updateAutopilotBadge();
-          this._appendMessage(t("ai_autopilot_on"), "assistant");
-        } else if (arg === "off") {
-          this._autopilot = false;
-          this._updateAutopilotBadge();
-          this._appendMessage(t("ai_autopilot_off"), "assistant");
-        } else {
-          this._appendMessage(t("ai_autopilot_status", { state: this._autopilot ? t("ai_autopilot_state_on") : t("ai_autopilot_state_off") }), "assistant");
-        }
-        return;
+    if (!slashMatch) return null;
+    const cmd = slashMatch[1].toLowerCase();
+    const argStr = (slashMatch[2] || "").trim();
+    if (cmd === "autopilot") {
+      const arg = argStr.toLowerCase();
+      if (arg === "help") {
+        this._showHelp("autopilot");
+      } else if (arg === "on") {
+        this._autopilot = true;
+        this._updateAutopilotBadge();
+        this._appendMessage(t("ai_autopilot_on"), "assistant");
+      } else if (arg === "off") {
+        this._autopilot = false;
+        this._updateAutopilotBadge();
+        this._appendMessage(t("ai_autopilot_off"), "assistant");
+      } else {
+        this._appendMessage(t("ai_autopilot_status", { state: this._autopilot ? t("ai_autopilot_state_on") : t("ai_autopilot_state_off") }), "assistant");
       }
-      if (cmd === "reset") {
-        promptInput.value = "";
-        if (argStr.toLowerCase() === "help") { this._showHelp("reset"); return; }
-        this._buildCommandCard({
-          icon: "🗑",
-          title: t("ai_reset_title"),
-          detail: t("ai_reset_detail"),
-          danger: true,
-          onConfirm: async () => {
-            await this._clearHistory();
-          },
-        });
-        return;
-      }
-      if (cmd === "help") {
-        promptInput.value = "";
-        this._showHelp(argStr.trim());
-        return;
-      }
-      if (cmd === "knowledge" || cmd === "memory") {
-        promptInput.value = "";
-        await this._handleKnowledgeCommand(argStr.trim());
-        return;
-      }
-      if (cmd === "session") {
-        promptInput.value = "";
-        if (argStr.toLowerCase() === "help") { this._showHelp("session"); return; }
-        this._handleSessionCommand(argStr.trim());
-        return;
-      }
-      if (["dashboard", "automation", "script", "blueprint", "area", "update"].includes(cmd)) {
-        promptInput.value = "";
-        this._handleSlashCommand(cmd, argStr);
-        return;
-      }
+      return Promise.resolve();
     }
-    // ─────────────────────────────────────────────────────────────
+    if (cmd === "reset") {
+      if (argStr.toLowerCase() === "help") {
+        this._showHelp("reset");
+        return Promise.resolve();
+      }
+      this._buildCommandCard({
+        icon: "🗑",
+        title: t("ai_reset_title"),
+        detail: t("ai_reset_detail"),
+        danger: true,
+        onConfirm: async () => {
+          await this._clearHistory();
+        },
+      });
+      return Promise.resolve();
+    }
+    if (cmd === "help") {
+      this._showHelp(argStr.trim());
+      return Promise.resolve();
+    }
+    if (cmd === "knowledge" || cmd === "memory") {
+      return Promise.resolve(this._handleKnowledgeCommand(argStr.trim()));
+    }
+    if (cmd === "session") {
+      if (argStr.toLowerCase() === "help") {
+        this._showHelp("session");
+        return Promise.resolve();
+      }
+      return Promise.resolve(this._handleSessionCommand(argStr.trim()));
+    }
+    if (["dashboard", "automation", "script", "blueprint", "area", "update"].includes(cmd)) {
+      return Promise.resolve(this._handleSlashCommand(cmd, argStr));
+    }
+    return null;
+  }
+
+  /**
+   * Send prompts to the AI as one turn. Each prompt gets its own bubble and
+   * history entry; the model gets them joined. Only one request runs at a time
+   * (prompt-input-mixin.js queues the rest), and its abort controller and
+   * timeout belong to it alone.
+   */
+  async _sendChat(prompts) {
+    const t = this._t || ((k) => k);
+    const prompt = prompts.join("\n\n");
+    const req = { abort: new AbortController(), gen: this._chatGen };
+    this._chatRequest = req;
+    // A reset or session change during an await: the request belongs to a chat that is gone
+    const stale = () => req.gen !== this._chatGen;
 
     // A closed editor keeps its last text; sending it would tell the model
     // the editor is still open.
@@ -336,34 +361,35 @@ export const AIMixin = (Base) => class extends Base {
       }
     }
 
-    const askBtn = this.shadowRoot.getElementById("btn-ask");
-    askBtn.disabled = true;
-    promptInput.value = "";
-    this._lastPrompt = prompt; // save for retry
-    this._addChatHistory("user", prompt);
-
-    this._appendMessage(prompt, "user");
+    this._lastPrompts = prompts; // save for retry
+    // The model sees everything before this turn; the turn itself goes as `prompt`
+    const priorHistory = this._chatHistory.slice();
+    for (const p of prompts) {
+      this._addChatHistory("user", p);
+      this._appendMessage(p, "user");
+    }
     this._setStatus(t("ai_status_asking"));
     this._showThinking();
     const requestId = (crypto.randomUUID && crypto.randomUUID()) || (Date.now() + "-" + Math.random().toString(36).slice(2));
 
-    // Configurable timeout (Kyber options → "Chat timeout"); cancel re-enables the button.
-    // Re-read it when stale so a changed option applies to this request, not the next one.
-    if (Date.now() - (this._chatSettingsTriedAt || 0) > CHAT_SETTINGS_MAX_AGE_MS) {
-      await this._loadChatSettings();
-    }
-    const timeoutSec = this._chatTimeoutSec || DEFAULT_CHAT_TIMEOUT_SEC;
-    // Kept locally: Stop clears this._chatAbort before the catch below reads the reason
-    const chatAbort = new AbortController();
-    this._chatAbort = chatAbort;
-    const _chatTimeoutId = setTimeout(() => {
-      if (this._chatAbort) this._chatAbort.abort(new Error(t("ai_request_timeout", { sec: timeoutSec })));
-    }, timeoutSec * 1000);
-
-    // chatDone is hoisted above try so the finally block can stop the progress poll
-    let chatDone = false;
+    // The progress poll lives exactly as long as the request: aborting this
+    // ends it at once, also mid-request or mid-pause (the finally block does).
+    const pollStop = new AbortController();
+    let chatTimeoutId = null;
+    let answered = false;
 
     try {
+      // Configurable timeout (Kyber options → "Chat timeout").
+      // Re-read it when stale so a changed option applies to this request, not the next one.
+      if (Date.now() - (this._chatSettingsTriedAt || 0) > CHAT_SETTINGS_MAX_AGE_MS) {
+        await this._loadChatSettings();
+      }
+      const timeoutSec = this._chatTimeoutSec || DEFAULT_CHAT_TIMEOUT_SEC;
+      chatTimeoutId = setTimeout(() => {
+        req.abort.abort(new Error(t("ai_request_timeout", { sec: timeoutSec })));
+      }, timeoutSec * 1000);
+      if (stale()) return;
+
       // Build dashboard list from hass.panels (always available, no API call needed)
       if (this._dashboardList === null) {
         const panels = this._hass.panels || {};
@@ -395,7 +421,7 @@ export const AIMixin = (Base) => class extends Base {
 
       const resp_promise = this._hass.fetchWithAuth("/api/kyber/complete", {
         method: "POST",
-        signal: this._chatAbort.signal,
+        signal: req.abort.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           yaml: yamlText,
@@ -407,24 +433,24 @@ export const AIMixin = (Base) => class extends Base {
           dashboards: this._dashboardList,
           lovelace_resources: this._lovelaceResources || [],
           request_id: requestId,
-          // Every message before this turn (the just-pushed prompt) that is
-          // not compacted yet; the backend fits them into the model's window,
-          // oldest dropped first.
+          // Every message before this turn that is not compacted yet; the
+          // backend fits them into the model's window, oldest dropped first.
           // Only role/content reach the prompt; meta (cards, undo ids) stays local.
-          history: this._chatHistory.slice(0, -1).map(({ role, content }) => ({ role, content })),
+          history: priorHistory.map(({ role, content }) => ({ role, content })),
           compacted_summary: this._compactedSummary,
           compacted_changes: this._compactedChanges,
         }),
       });
 
       // Poll progress while the main request is in flight
-      this._pollProgress(requestId, () => chatDone).catch((err) => {
+      this._pollProgress(requestId, pollStop.signal).catch((err) => {
         console.error("[kyber] poll progress crashed", err);
       });
       console.debug("[kyber] started progress polling for", requestId);
 
       const resp = await resp_promise;
-      chatDone = true;
+      pollStop.abort();
+      if (stale()) return;
 
       if (resp.status === 429) {
         let retryAfter = 0;
@@ -432,8 +458,10 @@ export const AIMixin = (Base) => class extends Base {
           const limited = await resp.json();
           retryAfter = Number(limited?.retry_after || 0);
         } catch (_) { /* keep default */ }
+        if (stale()) return;
         this._hideThinking();
-        this._appendMessage(t("ai_rate_limited_wait", { sec: retryAfter || 0 }), "assistant");
+        // An error bubble, so it carries the retry button for the lost prompt
+        this._appendMessage(t("ai_rate_limited_wait", { sec: retryAfter || 0 }), "error");
         this._setStatus(t("ai_rate_limited"), "error");
         return;
       }
@@ -446,6 +474,8 @@ export const AIMixin = (Base) => class extends Base {
         const { [STREAMED_STATUS_KEY]: status, ...body } = data;
         throw new ChatHttpError(status, JSON.stringify(body));
       }
+      if (stale()) return;
+      answered = true;
       this._hideThinking();
       this._clearWarningBanner(); // dismiss any prior "AI unavailable" banner on success
       this._updateTokenBadgeFromUsage?.(data.token_usage || this._tokenUsage);
@@ -521,12 +551,13 @@ export const AIMixin = (Base) => class extends Base {
       // Compact overflow messages in the background
       this._maybeCompact();
     } catch (err) {
+      if (stale()) return;
       this._hideThinking();
       let msg;
-      if (chatAbort.signal.aborted) {
+      if (req.abort.signal.aborted) {
         // A long turn streams: an abort while its body is read surfaces as the browser's
         // generic "The operation was aborted.", so the reason comes from the signal.
-        msg = chatAbort.signal.reason?.message || t("ai_request_cancelled");
+        msg = req.abort.signal.reason?.message || t("ai_request_cancelled");
       } else if (err.name === "AbortError") {
         msg = err.message || t("ai_request_cancelled");
       } else {
@@ -541,10 +572,15 @@ export const AIMixin = (Base) => class extends Base {
       }
       this._setStatus(msg, "error");
     } finally {
-      chatDone = true; // always stop the progress poll, even on error/abort
-      clearTimeout(_chatTimeoutId);
-      this._chatAbort = null;
-      askBtn.disabled = false;
+      pollStop.abort(); // always stop the progress poll, even on error/abort
+      clearTimeout(chatTimeoutId);
+      if (this._chatRequest === req) this._chatRequest = null;
+      if (!stale()) {
+        // Prompts typed meanwhile follow an answer; after an error or a cancel
+        // they go back to the input, so the user decides whether to send them.
+        if (answered) this._drainPromptQueue();
+        else this._unqueuePrompts();
+      }
       // Pick up option changes without a page reload (used by the next request)
       this._loadChatSettings();
     }
@@ -1008,16 +1044,14 @@ export const AIMixin = (Base) => class extends Base {
     }
 
     // Retry button on error messages
-    if (type === "error" && this._lastPrompt) {
+    if (type === "error" && this._lastPrompts?.length) {
       const retryBtn = document.createElement("button");
       retryBtn.className = "chat-retry-btn";
       retryBtn.textContent = this._t ? this._t("retry_btn") : "↺ Retry";
-      const savedPrompt = this._lastPrompt;
+      const savedPrompts = this._lastPrompts;
       retryBtn.addEventListener("click", () => {
         wrap.remove();
-        const input = this.shadowRoot.getElementById("prompt-input");
-        if (input) input.value = savedPrompt;
-        this._askAI();
+        this._submitPrompts(savedPrompts);
       });
       wrap.appendChild(retryBtn);
     }
@@ -1146,11 +1180,9 @@ export const AIMixin = (Base) => class extends Base {
           btn.className = "suggestion-chip";
           btn.textContent = label;
           btn.addEventListener("click", () => {
-            const input = this.shadowRoot.getElementById("prompt-input");
-            if (input) input.value = label;
             this._setRenderStatus(historyEntry, "clarify", "done");
             clarifyCard.remove();
-            this._askAI();
+            this._submitPrompt(label);
           });
           chipRow.appendChild(btn);
         });
@@ -1185,11 +1217,7 @@ export const AIMixin = (Base) => class extends Base {
       const isChoiceContext = /\b(choose|pick|select|which (?:one|option)|what would you (?:like|prefer)|do you want|I can:?|options?:|confirm|proceed|sure)\b/i.test(textOnly)
         || /\b(welk|welke|welke van|which of|meerdere|multiple|disambig)\b/i.test(textOnly);
 
-      const onChoiceClick = (label) => {
-        const input = this.shadowRoot.getElementById("prompt-input");
-        if (input) input.value = label;
-        this._askAI();
-      };
+      const onChoiceClick = (label) => this._submitPrompt(label);
       this._renderMarkdown(textOnly, msg, onChoiceClick);
 
       // Replace backtick entity IDs (e.g. `media_player.tv`) with rich entity chips
@@ -1272,10 +1300,8 @@ export const AIMixin = (Base) => class extends Base {
             btn.className = "suggestion-chip";
             btn.textContent = label;
             btn.addEventListener("click", () => {
-              const input = this.shadowRoot.getElementById("prompt-input");
-              if (input) input.value = label;
               chipRow.remove();
-              this._askAI();
+              this._submitPrompt(label);
             });
             return btn;
           };
@@ -1553,12 +1579,7 @@ export const AIMixin = (Base) => class extends Base {
     history.scrollTop = history.scrollHeight;
     const cancelBtn = bubble.querySelector("#kyber-thinking-cancel");
     if (cancelBtn) {
-      cancelBtn.addEventListener("click", () => {
-        if (this._chatAbort) {
-          this._chatAbort.abort(new DOMException(t("ai_request_cancelled"), "AbortError"));
-          this._chatAbort = null;
-        }
-      });
+      cancelBtn.addEventListener("click", () => this._cancelChat());
     }
   }
 
@@ -1675,13 +1696,21 @@ export const AIMixin = (Base) => class extends Base {
     }
   }
 
-  async _pollProgress(requestId, isDone) {
+  /**
+   * Poll the progress events of a running turn until `stop` (an AbortSignal)
+   * fires. The signal also cancels a poll in flight and cuts the pause short,
+   * so nothing of the poll runs on after the turn.
+   */
+  async _pollProgress(requestId, stop) {
     let cursor = 0;
     let polls = 0;
     let consecutiveFails = 0;
-    while (!isDone() && this._pollAllowed()) {
+    while (!stop.aborted && this._pollAllowed()) {
       try {
-        const r = await this._hass.fetchWithAuth(`/api/kyber/progress?id=${encodeURIComponent(requestId)}&since=${cursor}`);
+        const r = await this._hass.fetchWithAuth(
+          `/api/kyber/progress?id=${encodeURIComponent(requestId)}&since=${cursor}`,
+          { signal: stop },
+        );
         if (this._noteAuthRejected(r)) {
           console.warn("[kyber] progress poll stopped: 401 unauthorized");
           return;
@@ -1708,11 +1737,12 @@ export const AIMixin = (Base) => class extends Base {
           }
         }
       } catch (err) {
+        if (stop.aborted) break; // the turn ended while this poll was in flight
         consecutiveFails += 1;
         console.warn("[kyber] progress poll error", err);
         if (consecutiveFails >= 5) return;
       }
-      await new Promise((res) => setTimeout(res, 200));
+      await _pauseUnlessStopped(200, stop);
     }
     console.debug("[kyber] progress polling stopped after", polls, "polls");
   }

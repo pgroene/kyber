@@ -264,7 +264,7 @@ describe("_askAI — response handling", () => {
     expect(element.shadowRoot.querySelector(".chat-retry-btn")).not.toBeNull();
   });
 
-  it("shows a wait message on rate-limited responses", async () => {
+  it("shows a wait message with a retry button on rate-limited responses", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
       ok: false,
       status: 429,
@@ -273,9 +273,11 @@ describe("_askAI — response handling", () => {
     }));
     const { element } = makePanel();
     await askWithInput(element, "Test");
-    const msgs = element.shadowRoot.querySelectorAll(".chat-message.assistant");
+    const msgs = element.shadowRoot.querySelectorAll(".chat-message.error");
     expect(msgs[msgs.length - 1].textContent).toContain("Too many requests");
     expect(msgs[msgs.length - 1].textContent).toContain("17s");
+    // The prompt is gone from the input, so the bubble offers to send it again
+    expect(element.shadowRoot.querySelector(".chat-retry-btn")).not.toBeNull();
   });
 
   it("shows error message on network failure", async () => {

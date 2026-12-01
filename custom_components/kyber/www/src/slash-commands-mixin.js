@@ -93,7 +93,12 @@ export const SlashMixin = (Base) => class extends Base {
       card.querySelectorAll(".kh-row").forEach((row) => {
         row.addEventListener("click", () => {
           const ta = this.shadowRoot.getElementById("prompt-input");
-          if (ta) { ta.value = row.dataset.fill + " "; ta.focus(); this._onPromptInput(ta); }
+          if (!ta) return;
+          // The command replaces the draft; ↑ brings the draft back
+          this._recordPrompt(ta.value);
+          ta.value = row.dataset.fill + " ";
+          ta.focus();
+          this._onPromptInput(ta);
         });
       });
       history.appendChild(card);

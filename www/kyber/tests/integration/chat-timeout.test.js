@@ -78,11 +78,11 @@ describe("_askAI — configurable timeout", () => {
     const done = startAsk(element);
 
     await vi.advanceTimersByTimeAsync(599_000);
-    expect(element.shadowRoot.getElementById("btn-ask").disabled).toBe(true);
+    expect(element._chatRequest).not.toBeNull();
 
     await vi.advanceTimersByTimeAsync(1_000);
     await done;
-    expect(element.shadowRoot.getElementById("btn-ask").disabled).toBe(false);
+    expect(element._chatRequest).toBeNull();
     expect(element.shadowRoot.textContent).toContain("Request timed out (600s)");
   });
 
@@ -93,7 +93,7 @@ describe("_askAI — configurable timeout", () => {
     const done = startAsk(element);
 
     await vi.advanceTimersByTimeAsync(DEFAULT_CHAT_TIMEOUT_SEC * 1000 - 1_000);
-    expect(element.shadowRoot.getElementById("btn-ask").disabled).toBe(true);
+    expect(element._chatRequest).not.toBeNull();
 
     await vi.advanceTimersByTimeAsync(1_000);
     await done;
@@ -108,7 +108,7 @@ describe("_askAI — configurable timeout", () => {
     const done = startAsk(element);
 
     await vi.advanceTimersByTimeAsync(31_000);             // old value would have aborted here
-    expect(element.shadowRoot.getElementById("btn-ask").disabled).toBe(true);
+    expect(element._chatRequest).not.toBeNull();
     const urls = fetch.mock.calls.map((c) => c[0]);
     expect(urls.indexOf("/api/kyber/chat_settings")).toBeLessThan(urls.indexOf("/api/kyber/complete"));
 

@@ -2134,6 +2134,56 @@ export const STYLES = `
   }
   .sim-reset-all-btn:hover { background: rgba(245,158,11,0.15); }
 
+  /* Prompts typed while an answer runs; sent together once it is done */
+  .prompt-queue {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 6px 12px 0;
+    max-height: 30vh;
+    overflow-y: auto;
+  }
+  .prompt-queue[hidden] { display: none; }
+  .queued-prompt {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    max-width: 90%;
+    padding: 6px 8px 6px 10px;
+    border-radius: 8px;
+    border: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    font-size: 13px;
+    line-height: 1.5;
+    opacity: 0.8;
+  }
+  .queued-prompt-text {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .queued-prompt-badge {
+    flex: 0 0 auto;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+  .queued-prompt-remove {
+    flex: 0 0 auto;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 1;
+    padding: 2px 4px;
+  }
+  .queued-prompt-remove:hover { color: var(--text-color); }
+  .prompt-queue-hint {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
   .chat-input-area {
     flex: 0 0 auto;
     padding: 10px;
