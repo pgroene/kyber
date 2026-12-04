@@ -38,10 +38,22 @@ function controlledFetch() {
 const answer = (text) => ({ ok: true, status: 200, text: async () => "", json: async () => ({ response: text }) });
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+// Panels from setup(). Several tests end with an answer still running; its
+// progress poll would go on after the test and, once fetch is unstubbed, log
+// poll errors into vitest's torn-down worker. Cancel those answers first.
+const panels = [];
+
+afterEach(async () => {
+  for (const element of panels.splice(0)) element._cancelChat();
+  await flush();
+  vi.unstubAllGlobals();
+});
+
 function setup() {
   const { fetchMock, pending } = controlledFetch();
   vi.stubGlobal("fetch", fetchMock);
   const { element, hass } = makePanel();
+  panels.push(element);
   element._lovelaceResources = [];
   element._dashboardList = [];
   element._chatSettingsTriedAt = Date.now(); // no chat_settings lookup before /complete
@@ -54,8 +66,6 @@ function setup() {
 }
 
 describe("prompt queue", () => {
-  afterEach(() => vi.unstubAllGlobals());
-
   it("queues a prompt sent during a running answer instead of starting a second request", async () => {
     const { element, pending, input, type, key, queued } = setup();
     type("first");
@@ -221,8 +231,6 @@ describe("prompt queue", () => {
 });
 
 describe("chat generation", () => {
-  afterEach(() => vi.unstubAllGlobals());
-
   it("drops a late answer after the history was cleared", async () => {
     const { element, pending, type, key } = setup();
     type("old question");
