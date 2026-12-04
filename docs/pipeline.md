@@ -181,11 +181,19 @@ YAML block scalar `>-` for a Jinja template inside the JSON). Without it the
 user would get the reply text but no plan card.
 
 `tests/test_heating_case.py` keeps the case as a behaviour test (generic
-names, data in `tests/heating_case.py` and `tests/fixtures/heating_case/`):
-it sets up each automation with Home Assistant's automation integration,
-switches the heating mode or the schedule and checks the climate calls that
-result. The reference solution and Kyber's checked fix must pass, the two
-broken attempts must leave the thermostat off and draw check errors.
+names; house and scenarios in the eval case
+`scripts/kyber_eval/cases/heating_livingroom.yaml`, automations in
+`tests/fixtures/heating_case/`): it sets up each automation with Home
+Assistant's automation integration, switches the heating mode or the schedule
+and checks the climate calls that result. The reference solution and Kyber's
+checked fix must pass, the two broken attempts must leave the thermostat off
+and draw check errors.
+
+To measure Kyber itself against a real model, `scripts/kyber_eval/run.py`
+sends a case's request through the real `/api/kyber/complete` in a Home
+Assistant test instance, with only the model call going to a configured
+provider, and grades the proposals with the same scenarios
+(`scripts/kyber_eval/README.md`).
 
 Each tool call adds an entry to `tool_log` with `name`, `args`, `status`,
 `ms`, and a small result preview.
