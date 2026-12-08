@@ -1,0 +1,45 @@
+# Scenarios for what only the reference solution does: the "Heat" mode, the
+# global away switch and following a changed temperature. Same format as the
+# case's scenarios (scripts/kyber_eval/scenarios.py).
+- name: mode Off -> Heat
+  given:
+    input_select.livingroom_heating_mode: "Off"
+    schedule.livingroom_heating_schedule: {state: "off"}
+    climate.livingroom_thermostat: {state: "off"}
+  when: [{set: {input_select.livingroom_heating_mode: Heat}}]
+  expect:
+    climate.livingroom_thermostat: [{state: heat, temperature: 20.5}]
+- name: away with setback lowers a heating room
+  given:
+    input_select.livingroom_heating_mode: Heat
+    schedule.livingroom_heating_schedule: {state: "off"}
+    climate.livingroom_thermostat: {state: heat, attributes: {temperature: 20.5}}
+    input_select.heating_away_mode: Setback
+  when: [{set: {input_boolean.heating_away: "on"}}]
+  expect:
+    climate.livingroom_thermostat: [{state: heat, temperature: 17}]
+- name: away with off switches a heating room off
+  given:
+    input_select.livingroom_heating_mode: Heat
+    schedule.livingroom_heating_schedule: {state: "off"}
+    climate.livingroom_thermostat: {state: heat, attributes: {temperature: 20.5}}
+    input_select.heating_away_mode: "Off"
+  when: [{set: {input_boolean.heating_away: "on"}}]
+  expect:
+    climate.livingroom_thermostat: [{state: "off"}]
+- name: away never switches a room on
+  given:
+    input_select.livingroom_heating_mode: "Off"
+    schedule.livingroom_heating_schedule: {state: "on", attributes: {mode: Auto}}
+    climate.livingroom_thermostat: {state: "off"}
+  when: [{set: {input_boolean.heating_away: "on"}}]
+  expect:
+    climate.livingroom_thermostat: [{state: "off"}]
+- name: a new comfort temperature is followed
+  given:
+    input_select.livingroom_heating_mode: Heat
+    schedule.livingroom_heating_schedule: {state: "off"}
+    climate.livingroom_thermostat: {state: heat, attributes: {temperature: 20.5}}
+  when: [{set: {input_number.livingroom_comfort_temperature: "22.5"}}]
+  expect:
+    climate.livingroom_thermostat: [{state: heat, temperature: 22.5}]

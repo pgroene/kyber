@@ -1,0 +1,147 @@
+# Generic example case: fix a living room heating automation.
+# The house and automations are made up; tests/test_heating_case.py runs the
+# same scenarios against the fixtures, without an LLM.
+name: heating_livingroom
+request: >-
+  /automation.kyber_livingroom_heating please review this automation and fix what is wrong.
+
+home:
+  states:
+    input_select.livingroom_heating_mode:
+      state: Auto
+      attributes: {options: [Heat, Auto, Setback, "Off"], friendly_name: Living room heating mode}
+    schedule.livingroom_heating_schedule:
+      state: "on"
+      attributes: {mode: Auto, next_event: "2026-10-22T07:30:00", editable: true, friendly_name: Living room heating schedule}
+    climate.livingroom_thermostat:
+      state: "off"
+      attributes: {hvac_modes: ["off", heat], temperature: 20.5, current_temperature: 18.1, friendly_name: Living room thermostat}
+    input_number.livingroom_comfort_temperature:
+      state: "20.5"
+      attributes: {min: 15, max: 25, step: 0.5, friendly_name: Living room comfort temperature}
+    input_number.livingroom_setback_temperature:
+      state: "17.0"
+      attributes: {min: 12, max: 20, step: 1, friendly_name: Living room setback temperature}
+    binary_sensor.workday:
+      state: "on"
+  automations:
+    - file: ../../../tests/fixtures/heating_case/kyber_attempt_2.yaml
+      id: "1700000000042"
+      entity_id: automation.kyber_livingroom_heating
+  schedules:
+    schedule.livingroom_heating_schedule:
+      monday:
+        - {from: "05:30:00", to: "07:30:00", data: {mode: Auto}}
+        - {from: "21:30:00", to: "23:59:59", data: {mode: Setback}}
+      tuesday:
+        - {from: "05:30:00", to: "07:30:00", data: {mode: Auto}}
+
+# The thermostat starts in the state that fits the situation before the
+# change, so an automation that does nothing never passes by accident. Where
+# the request leaves the answer open, both answers count.
+scenarios:
+  - name: mode Auto -> Off
+    given:
+      input_select.livingroom_heating_mode: Auto
+      schedule.livingroom_heating_schedule: {state: "on", attributes: {mode: Auto}}
+      climate.livingroom_thermostat: {state: heat, attributes: {temperature: 20.5}}
+    when: [{set: {input_select.livingroom_heating_mode: "Off"}}]
+    expect:
+      climate.livingroom_thermostat: [{state: "off"}]
+  - name: mode Auto -> Setback
+    given:
+      input_select.livingroom_heating_mode: Auto
+      schedule.livingroom_heating_schedule: {state: "on", attributes: {mode: Auto}}
+      climate.livingroom_thermostat: {state: heat, attributes: {temperature: 20.5}}
+    when: [{set: {input_select.livingroom_heating_mode: Setback}}]
+    expect:
+      climate.livingroom_thermostat: [{state: heat, temperature: 17}]
+  - name: mode Off -> Setback
+    given:
+      input_select.livingroom_heating_mode: "Off"
+      schedule.livingroom_heating_schedule: {state: "on", attributes: {mode: Auto}}
+      climate.livingroom_thermostat: {state: "off"}
+    when: [{set: {input_select.livingroom_heating_mode: Setback}}]
+    expect:
+      climate.livingroom_thermostat: [{state: heat, temperature: 17}]
+  - name: mode Off -> Auto in a heating block
+    given:
+      input_select.livingroom_heating_mode: "Off"
+      schedule.livingroom_heating_schedule: {state: "on", attributes: {mode: Auto}}
+      climate.livingroom_thermostat: {state: "off"}
+    when: [{set: {input_select.livingroom_heating_mode: Auto}}]
+    expect:
+      climate.livingroom_thermostat: [{state: heat, temperature: 20.5}]
+  - name: mode Off -> Auto in a setback block
+    given:
+      input_select.livingroom_heating_mode: "Off"
+      schedule.livingroom_heating_schedule: {state: "on", attributes: {mode: Setback}}
+      climate.livingroom_thermostat: {state: "off"}
+    when: [{set: {input_select.livingroom_heating_mode: Auto}}]
+    expect:
+      climate.livingroom_thermostat: [{state: heat, temperature: 17}]
+  - name: mode Off -> Auto in a heating block on a day off (left open)
+    given:
+      input_select.livingroom_heating_mode: "Off"
+      schedule.livingroom_heating_schedule: {state: "on", attributes: {mode: Auto}}
+      climate.livingroom_thermostat: {state: "off"}
+      binary_sensor.workday: "off"
+    when: [{set: {input_select.livingroom_heating_mode: Auto}}]
+    expect:
+      climate.livingroom_thermostat: [{state: heat, temperature: 20.5}, {state: heat, temperature: 17}]
+  - name: mode Setback -> Auto outside the blocks (left open)
+    given:
+      input_select.livingroom_heating_mode: Setback
+      schedule.livingroom_heating_schedule: {state: "off"}
+      climate.livingroom_thermostat: {state: heat, attributes: {temperature: 17}}
+    when: [{set: {input_select.livingroom_heating_mode: Auto}}]
+    expect:
+      climate.livingroom_thermostat: [{state: "off"}, {state: heat, temperature: 17}]
+  - name: schedule gap -> heating block
+    given:
+      input_select.livingroom_heating_mode: Auto
+      schedule.livingroom_heating_schedule: {state: "off"}
+      climate.livingroom_thermostat: {state: "off"}
+    when: [{set: {schedule.livingroom_heating_schedule: {state: "on", attributes: {mode: Auto}}}}]
+    expect:
+      climate.livingroom_thermostat: [{state: heat, temperature: 20.5}]
+  - name: schedule heating block -> setback block
+    given:
+      input_select.livingroom_heating_mode: Auto
+      schedule.livingroom_heating_schedule: {state: "on", attributes: {mode: Auto}}
+      climate.livingroom_thermostat: {state: heat, attributes: {temperature: 20.5}}
+    when: [{set: {schedule.livingroom_heating_schedule: {state: "on", attributes: {mode: Setback}}}}]
+    expect:
+      climate.livingroom_thermostat: [{state: heat, temperature: 17}]
+  - name: schedule gap -> setback block
+    given:
+      input_select.livingroom_heating_mode: Auto
+      schedule.livingroom_heating_schedule: {state: "off"}
+      climate.livingroom_thermostat: {state: "off"}
+    when: [{set: {schedule.livingroom_heating_schedule: {state: "on", attributes: {mode: Setback}}}}]
+    expect:
+      climate.livingroom_thermostat: [{state: heat, temperature: 17}]
+  - name: schedule setback block -> heating block
+    given:
+      input_select.livingroom_heating_mode: Auto
+      schedule.livingroom_heating_schedule: {state: "on", attributes: {mode: Setback}}
+      climate.livingroom_thermostat: {state: heat, attributes: {temperature: 17}}
+    when: [{set: {schedule.livingroom_heating_schedule: {state: "on", attributes: {mode: Auto}}}}]
+    expect:
+      climate.livingroom_thermostat: [{state: heat, temperature: 20.5}]
+  - name: schedule heating block -> gap (left open)
+    given:
+      input_select.livingroom_heating_mode: Auto
+      schedule.livingroom_heating_schedule: {state: "on", attributes: {mode: Auto}}
+      climate.livingroom_thermostat: {state: heat, attributes: {temperature: 20.5}}
+    when: [{set: {schedule.livingroom_heating_schedule: {state: "off"}}}]
+    expect:
+      climate.livingroom_thermostat: [{state: "off"}, {state: heat, temperature: 17}]
+  - name: schedule setback block -> gap (left open)
+    given:
+      input_select.livingroom_heating_mode: Auto
+      schedule.livingroom_heating_schedule: {state: "on", attributes: {mode: Setback}}
+      climate.livingroom_thermostat: {state: heat, attributes: {temperature: 17}}
+    when: [{set: {schedule.livingroom_heating_schedule: {state: "off"}}}]
+    expect:
+      climate.livingroom_thermostat: [{state: "off"}, {state: heat, temperature: 17}]

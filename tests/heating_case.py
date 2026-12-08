@@ -7,11 +7,14 @@ and never set ``hvac_mode``, so the thermostat stayed off. After the
 automation check went in, the live model produced a working fix in one
 correction round. The real entity names are replaced by generic ones here.
 
-The automations live in ``fixtures/heating_case/``:
+The house, the request and the behaviour scenarios are the eval harness case
+``scripts/kyber_eval/cases/heating_livingroom.yaml``, so the harness and these
+tests grade by the same rules. The automations live in ``fixtures/heating_case/``:
 
 - ``reference.yaml``: written by hand as the reference solution,
 - ``kyber_attempt_1.yaml``, ``kyber_attempt_2.yaml``: the broken attempts,
-- ``kyber_checked_fix.yaml``: the live answer after the check's correction.
+- ``kyber_checked_fix.yaml``: the live answer after the check's correction,
+- ``reference_extras.yaml``: scenarios for what only the reference does.
 """
 from __future__ import annotations
 
@@ -21,7 +24,11 @@ from typing import Any
 import yaml
 from homeassistant.core import HomeAssistant, SupportsResponse
 
+from scripts.kyber_eval.cases import load_case
+from scripts.kyber_eval.scenarios import set_states
+
 FIXTURES = Path(__file__).parent / "fixtures" / "heating_case"
+CASE = load_case(Path(__file__).parents[1] / "scripts" / "kyber_eval" / "cases" / "heating_livingroom.yaml")
 
 MODE = "input_select.livingroom_heating_mode"
 SCHEDULE = "schedule.livingroom_heating_schedule"
@@ -32,15 +39,9 @@ WORKDAY = "binary_sensor.workday"
 AWAY = "input_boolean.heating_away"
 AWAY_MODE = "input_select.heating_away_mode"
 
-MODE_OPTIONS = ["Heat", "Auto", "Setback", "Off"]
-# Block data of the schedule helper, as schedule.get_schedule returns it.
-SCHEDULE_BLOCKS = {
-    "monday": [
-        {"from": "05:30:00", "to": "07:30:00", "data": {"mode": "Auto"}},
-        {"from": "21:30:00", "to": "23:59:59", "data": {"mode": "Setback"}},
-    ],
-    "tuesday": [{"from": "05:30:00", "to": "07:30:00", "data": {"mode": "Auto"}}],
-}
+MODE_OPTIONS = CASE.states[MODE]["attributes"]["options"]
+# Helpers only the reference solution uses (the request to Kyber does not mention them).
+REFERENCE_STATES = {AWAY: "off", AWAY_MODE: {"state": "Setback", "attributes": {"options": ["Setback", "Off"]}}}
 
 
 def load(name: str) -> dict[str, Any]:
@@ -48,21 +49,12 @@ def load(name: str) -> dict[str, Any]:
     return yaml.safe_load((FIXTURES / f"{name}.yaml").read_text(encoding="utf-8"))
 
 
-def set_up_home(hass: HomeAssistant, *, thermostat: str = "off") -> None:
-    """The entities of the case, and schedule.get_schedule answering with the blocks."""
-    hass.states.async_set(MODE, "Auto", {"options": MODE_OPTIONS})
-    hass.states.async_set(SCHEDULE, "on", {"mode": "Auto", "next_event": "2026-10-22T07:30:00", "editable": True})
-    hass.states.async_set(
-        THERMOSTAT, thermostat,
-        {"hvac_modes": ["off", "heat"], "temperature": 20.5, "current_temperature": 18.1},
-    )
-    hass.states.async_set(COMFORT, "20.5", {"min": 15, "max": 25})
-    hass.states.async_set(SETBACK, "17.0", {"min": 12, "max": 20})
-    hass.states.async_set(WORKDAY, "on")
-    hass.states.async_set(AWAY, "off")
-    hass.states.async_set(AWAY_MODE, "Setback", {"options": ["Setback", "Off"]})
+def set_up_home(hass: HomeAssistant) -> None:
+    """The case's house plus the reference's helpers; schedule.get_schedule answers with the blocks."""
+    set_states(hass, CASE.states)
+    set_states(hass, REFERENCE_STATES)
 
     async def get_schedule(call):
-        return {SCHEDULE: SCHEDULE_BLOCKS}
+        return {SCHEDULE: CASE.schedules[SCHEDULE]}
 
     hass.services.async_register("schedule", "get_schedule", get_schedule, supports_response=SupportsResponse.ONLY)
