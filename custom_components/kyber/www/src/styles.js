@@ -20,7 +20,7 @@ export const STYLES = `
 
   .container {
     display: grid;
-    grid-template-rows: 56px 1fr;
+    grid-template-rows: 48px 1fr;
     grid-template-columns: 1fr;
     /* Bind to the viewport, not the host: HA does not always give the panel
        element a definite height, and height:100% then grows to content height.
@@ -42,11 +42,8 @@ export const STYLES = `
     grid-template-columns: minmax(260px, 1fr) minmax(280px, 1fr) minmax(280px, 1fr);
   }
 
-  .container:not(.editor-open) .editor-controls { display: none !important; }
   /* Hide editor completely in standalone debug mode */
   .container.debug-mode .editor-pane { display: none !important; }
-  .container.debug-mode .editor-controls { display: none !important; }
-  .container.debug-mode .status-bar { display: none !important; }
   .container.debug-mode .chat-pane { display: none !important; }
   .container.debug-mode .debug-pane {
     grid-column: 1;
@@ -55,21 +52,37 @@ export const STYLES = `
     border-top: none;
   }
 
+  /* The one header row: brand, badges and panel-wide status. Editor controls
+     live in the editor's own bar at the bottom of the editor pane. */
   .toolbar {
     grid-column: 1 / -1;
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 0 16px;
+    gap: 8px;
+    padding: 0 12px;
     border-bottom: 1px solid var(--border-color);
     background: var(--sidebar-bg);
+    font-size: 13px;
+    font-weight: 600;
+    min-width: 0;
+    overflow: hidden;
   }
 
   .toolbar h2 {
-    margin: 0;
+    margin: 0 4px 0 0;
     font-size: 18px;
     font-weight: 500;
     flex: 0 0 auto;
+  }
+
+  .toolbar > * { flex-shrink: 0; }
+  .toolbar .session-label,
+  .toolbar .context-badge,
+  .toolbar .header-status {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .brand-title {
@@ -84,31 +97,54 @@ export const STYLES = `
     border-radius: 4px;
   }
 
-  .toolbar select {
-    flex: 1;
-    max-width: 400px;
-    height: 32px;
-    background: var(--panel-bg);
-    color: var(--text-color);
-    border: 1px solid var(--border-color);
-    border-radius: 4px;
-    padding: 0 8px;
-    font-size: 14px;
+  /* Editor head: first row of the editor pane, what is open and the close button */
+  .editor-head {
+    order: -1;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 6px 4px 10px;
+    border-bottom: 1px solid var(--border-color);
+    background: var(--sidebar-bg);
+    min-width: 0;
   }
 
-  .toolbar button {
-    padding: 6px 16px;
-    border: none;
+  .editor-head > button { flex-shrink: 0; }
+
+  /* Editor controls: last row of the editor pane, below diagram and YAML */
+  .editor-bar {
+    order: 1;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 6px 10px;
+    border-top: 1px solid var(--border-color);
+    background: var(--sidebar-bg);
+    min-width: 0;
+  }
+
+  /* Status on the left, shortened when needed; the buttons keep their size */
+  .editor-bar button { flex-shrink: 0; }
+  .editor-bar .editor-status { flex: 0 1 auto; margin-right: auto; max-width: none; }
+
+  .editor-bar button {
+    padding: 5px 12px;
     border-radius: 4px;
     cursor: pointer;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 500;
   }
 
   .btn-save {
+    border: none;
     background: var(--accent);
     color: white;
   }
+
+  .btn-save.dirty::before { content: "● "; }
 
   .btn-save:disabled {
     opacity: 0.5;
@@ -453,6 +489,8 @@ export const STYLES = `
     z-index: 21;
     overflow: hidden;
   }
+  /* display:flex above overrides the browser's [hidden]{display:none} */
+  .entity-list-picker[hidden] { display: none; }
   .elp-header {
     display: flex;
     align-items: center;
@@ -509,18 +547,7 @@ export const STYLES = `
     overflow: hidden;
   }
 
-  .sidebar-brand {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 12px;
-    border-bottom: 1px solid var(--border-color);
-    background: var(--sidebar-bg);
-    font-size: 13px;
-    font-weight: 600;
-  }
-
-  .sidebar-brand .btn-clear-history {
+  .toolbar .btn-clear-history {
     margin-left: auto;
     height: 28px;
     padding: 0 10px;
@@ -533,7 +560,7 @@ export const STYLES = `
     cursor: pointer;
   }
 
-  .sidebar-brand .btn-clear-history:hover {
+  .toolbar .btn-clear-history:hover {
     background: var(--border-color);
   }
 
@@ -622,6 +649,22 @@ export const STYLES = `
     color: var(--primary-text-color);
   }
   .chat-message.assistant strong { font-weight: 600; }
+  /* A message built from blocks (cards, paragraphs, lists, tables) keeps no line
+     breaks of its HTML template; pre-wrap is for plain text messages only. */
+  .chat-message:has(> :is(div, p, ul, ol, table, h4, h5, h6)) { white-space: normal; }
+  .md-table-wrap { overflow-x: auto; margin: 6px 0; }
+  .md-table { border-collapse: collapse; font-size: 12px; line-height: 1.4; }
+  .md-table th,
+  .md-table td {
+    border: 1px solid var(--border-color);
+    padding: 4px 8px;
+    text-align: left;
+    vertical-align: top;
+  }
+  .md-table th { font-weight: 600; background: rgba(127, 127, 127, 0.08); }
+  /* The thinking card is its own box; the message around it adds no second frame */
+  #kyber-thinking-bubble { background: none; border: none; padding: 0; max-width: 80%; }
+  #kyber-thinking-bubble .thinking-bubble { max-width: none; margin: 0; }
 
   .chat-message.error {
     background: var(--danger);
@@ -718,6 +761,20 @@ export const STYLES = `
     opacity: 0.7;
     margin-left: 2px;
   }
+  /* The plan-card chip rules further down cap width and name for table rows; a chip in
+     chat text shows the full name and only shortens when it is wider than the bubble. */
+  .chat-message .entity-chip {
+    max-width: 100%;
+    cursor: pointer;
+  }
+  .chat-message .entity-chip .entity-chip-name {
+    max-width: none;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .chat-message .entity-chip .entity-chip-icon,
+  .chat-message .entity-chip .entity-chip-state { flex-shrink: 0; }
 
   /* Entity grid in tool result previews */
   .entity-result-grid {
@@ -1812,18 +1869,64 @@ export const STYLES = `
 
 
   .editor-context-label {
-    flex: 0 0 auto;
-    font-size: 14px;
+    flex: 0 1 auto;
+    min-width: 0;
+    font-size: 13px;
     font-weight: 400;
     color: var(--secondary-text-color, #aaa);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    max-width: 220px;
   }
+
+  /* Restored draft: short badge, the full notice and "discard" in a popover */
+  .editor-draft { position: relative; flex-shrink: 0; align-self: stretch; display: flex; align-items: center; }
+  .editor-draft-badge {
+    background: color-mix(in srgb, var(--warning-color, #ffa600) 15%, transparent);
+    color: var(--warning-color, #ffa600);
+    border: 1px solid color-mix(in srgb, var(--warning-color, #ffa600) 50%, transparent);
+    border-radius: 10px;
+    padding: 1px 8px;
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .editor-draft-badge[hidden] { display: none; }
+  .editor-draft-pop {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 22;
+    width: max-content;
+    max-width: 320px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    background: var(--card-background-color, #2c2c2e);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.35);
+    font-size: 12px;
+    color: var(--primary-text-color);
+    white-space: normal;
+  }
+  .editor-draft-pop[hidden] { display: none; }
+  .btn-discard-draft {
+    background: transparent;
+    color: var(--warning-color, #ffa600);
+    border: 1px solid var(--warning-color, #ffa600);
+    border-radius: 4px;
+    padding: 3px 10px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .btn-discard-draft:hover { background: color-mix(in srgb, var(--warning-color, #ffa600) 15%, transparent); }
 
   .editor-title {
     flex: 1;
+    min-width: 0;
     font-size: 14px;
     font-weight: 500;
     color: var(--secondary-text-color, #aaa);
@@ -1847,7 +1950,7 @@ export const STYLES = `
   }
   .dashboard-select:focus { outline: 1px solid var(--accent); }
 
-  .btn-close-editor {
+  .btn-edit-blueprint {
     background: transparent;
     color: var(--secondary-text-color, #aaa);
     border: 1px solid var(--border-color);
@@ -1857,7 +1960,19 @@ export const STYLES = `
     font-size: 13px;
   }
 
-  .btn-close-editor:hover { background: var(--border-color); }
+  .btn-close-editor {
+    background: transparent;
+    color: var(--secondary-text-color, #aaa);
+    border: none;
+    padding: 2px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 16px;
+    line-height: 1.4;
+  }
+
+  .btn-close-editor:hover,
+  .btn-edit-blueprint:hover { background: var(--border-color); }
 
   /* ── Editor tab buttons ─────────────────────────────────────────────────── */
   .editor-tab-btn {
@@ -2228,21 +2343,27 @@ export const STYLES = `
     cursor: not-allowed;
   }
 
-  .status-bar {
+  /* Status messages: header chip (panel-wide) and editor chip (editor bar).
+     Full text in the title tooltip when it is cut off. */
+  .status-chip {
     font-size: 12px;
-    padding: 4px 16px;
-    grid-column: 1 / -1;
-    background: var(--sidebar-bg);
-    border-top: 1px solid var(--border-color);
+    font-weight: 400;
     color: var(--secondary-text-color, #aaa);
-    min-height: 22px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+    max-width: 420px;
+    transition: opacity 0.4s;
   }
-
-  .status-bar.success { color: var(--success); }
-  .status-bar.error   { color: var(--danger); }
+  .status-chip:empty { display: none; }
+  .status-chip.fading { opacity: 0; }
+  .status-chip.success { color: var(--success); }
+  .status-chip.warning { color: var(--warning-color, #ffa600); }
+  .status-chip.error   { color: var(--danger); }
+  /* Right-aligned group: status, clear history, debug */
+  .header-status { margin-left: auto; }
+  .toolbar .header-status:not(:empty) + .btn-clear-history { margin-left: 0; }
 
   /* ── YAML error bar (AI fix) ────── */
   .yaml-error-bar {
@@ -2715,10 +2836,14 @@ export const STYLES = `
   .thinking-tool-preview {
     margin: 4px 0 0;
     padding: 6px 8px;
-    background: var(--code-editor-background-color, #fafafa);
+    /* Background and text from the same theme, else dark mode gets light-grey text on #fafafa */
+    background: var(--panel-bg);
+    color: var(--primary-text-color, #333);
+    border: 1px solid var(--divider-color, #444);
     border-radius: 4px;
     font-size: 11px;
     white-space: pre-wrap;
+    word-break: break-word;
     max-height: 180px;
     overflow: auto;
   }

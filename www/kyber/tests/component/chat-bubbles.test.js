@@ -6,7 +6,7 @@
  *   - _appendMessage: text content is set
  *   - _appendAIResponse: strips yaml/plan fences from displayed text
  *   - _appendAIResponse: shows YAML block with "Apply" button when yaml_blocks provided
- *   - _appendAIResponse: renders **bold** words as inline-choice buttons
+ *   - _appendAIResponse: short bold list items are inline-choice buttons, other bold stays text
  *   - _appendAIResponse: shows suggestion chips for Yes/No question responses
  *   - _appendAIResponse: appends plan card when plan.actions provided
  *   - _appendAIResponse: appends open-editor prompt when plan.open_editor = true
@@ -15,15 +15,41 @@
 import { makePanel } from "../helpers.js";
 
 describe("panel branding", () => {
-  it("renders the Kyber icon in both header and sidebar", () => {
+  it("renders the Kyber icon once, in the single header row", () => {
     const { element } = makePanel();
     const headerIcon = element.shadowRoot.getElementById("kyber-header-icon");
-    const sidebarIcon = element.shadowRoot.getElementById("kyber-sidebar-icon");
 
     expect(headerIcon).not.toBeNull();
-    expect(sidebarIcon).not.toBeNull();
     expect(headerIcon.getAttribute("src")).toContain("icon.png");
-    expect(sidebarIcon.getAttribute("src")).toContain("icon.png");
+    expect(element.shadowRoot.querySelectorAll(".brand-icon")).toHaveLength(1);
+    expect(element.shadowRoot.querySelector(".sidebar-brand")).toBeNull();
+  });
+
+  it("puts the badges into the header, not into the chat pane", () => {
+    const { element } = makePanel();
+    const toolbar = element.shadowRoot.querySelector(".toolbar");
+    for (const id of ["memory-badge", "token-badge", "autopilot-badge", "btn-clear-history", "btn-debug"]) {
+      expect(toolbar.querySelector(`#${id}`), id).not.toBeNull();
+    }
+  });
+
+  it("puts the editor controls into the editor pane, not into the header", () => {
+    const { element } = makePanel();
+    const pane = element.shadowRoot.getElementById("editor-container");
+    const toolbar = element.shadowRoot.querySelector(".toolbar");
+    for (const id of ["editor-status", "btn-tab-test", "btn-save"]) {
+      expect(pane.querySelector(`.editor-bar #${id}`), id).not.toBeNull();
+      expect(toolbar.querySelector(`#${id}`), id).toBeNull();
+    }
+    for (const id of ["editor-context-label", "editor-draft-badge", "btn-close-editor"]) {
+      expect(pane.querySelector(`.editor-head #${id}`), id).not.toBeNull();
+      expect(toolbar.querySelector(`#${id}`), id).toBeNull();
+    }
+  });
+
+  it("has no footer status bar", () => {
+    const { element } = makePanel();
+    expect(element.shadowRoot.getElementById("status-bar")).toBeNull();
   });
 });
 
@@ -104,12 +130,21 @@ describe("_appendAIResponse", () => {
     expect(applyBtn.textContent).toContain("Applied");
   });
 
-  it("renders **bold** words as inline-choice buttons", () => {
+  it("renders list items that are only a short **bold** text as inline-choice buttons", () => {
     const { element } = makePanel();
-    element._appendAIResponse("Would you like to **turn on lights** or **set a timer**?", [], null);
+    element._appendAIResponse("What next?\n\n- **turn on lights**\n- **set a timer**", [], null);
     const choices = element.shadowRoot.querySelectorAll(".inline-choice");
-    expect(choices.length).toBeGreaterThanOrEqual(2);
-    expect(choices[0].textContent).toBe("turn on lights");
+    expect([...choices].map((c) => c.textContent)).toEqual(["turn on lights", "set a timer"]);
+  });
+
+  it("keeps **bold** in sentences, labels and longer list items as bold text", () => {
+    const { element } = makePanel();
+    element._appendAIResponse(
+      "Would you like to **turn on lights** or **set a timer**?\n\n**Total:** 12 kWh\n\n- **Battery:** 80 %",
+      [], null);
+    expect(element.shadowRoot.querySelectorAll(".inline-choice")).toHaveLength(0);
+    const bold = [...element.shadowRoot.querySelectorAll(".chat-message.assistant strong")].map((s) => s.textContent);
+    expect(bold).toEqual(["turn on lights", "set a timer", "Total:", "Battery:"]);
   });
 
   it("shows suggestion chips for Yes/No question when response has no bold", () => {

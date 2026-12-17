@@ -20,6 +20,13 @@ import {
 } from "../codemirror-bundle.js";
 
 export const EditorMixin = (Base) => class extends Base {
+  // Unsaved changes in the editor; marks the Save button so it shows at a glance
+  get _dirty() { return !!this.__dirty; }
+  set _dirty(value) {
+    this.__dirty = !!value;
+    this.shadowRoot?.getElementById("btn-save")?.classList.toggle("dirty", this.__dirty);
+  }
+
   _initEditor(container) {
     const self = this;
     const t = this._t || ((k) => k);
@@ -296,18 +303,15 @@ export const EditorMixin = (Base) => class extends Base {
     container.classList.add("editor-open");
     editorPane.classList.add("open");
 
-    this.shadowRoot.querySelectorAll(".editor-controls").forEach((el) => {
-      el.style.display = "block";
-    });
     this._setEditorContextLabel(isScript ? "script" : "automation", friendlyName);
+    this._setDraftBadge(false);
     const sel = this.shadowRoot.getElementById("dashboard-select");
     if (sel) sel.style.display = "none";
 
     this._currentAutomationId = configId;
     this._editorTitle = friendlyName;
     this._editorMode = isScript ? "script" : "automation";
-    const t = this._t || ((k) => k);
-    this.shadowRoot.getElementById("btn-save").textContent = isScript ? t("ed_save_script") : t("ed_save_automation");
+    this._labelSaveButton(this._editorMode);
     this._saveEditorSession(configId, isScript ? "script" : "automation", friendlyName);
     // Reset to YAML tab and show the Test tab button
     this._showYamlTab();
@@ -335,11 +339,9 @@ export const EditorMixin = (Base) => class extends Base {
     const editorPane = this.shadowRoot.getElementById("editor-container");
     editorPane.classList.remove("open");
 
-    this.shadowRoot.querySelectorAll(".editor-controls").forEach((el) => {
-      el.style.display = "";
-    });
     const ctxLabel = this.shadowRoot.getElementById("editor-context-label");
-    if (ctxLabel) ctxLabel.textContent = "";
+    if (ctxLabel) { ctxLabel.textContent = ""; ctxLabel.title = ""; }
+    this._setDraftBadge(false);
 
     this._currentAutomationId = null;
     this._currentAutomationConfig = null;
@@ -349,7 +351,7 @@ export const EditorMixin = (Base) => class extends Base {
     this._currentBlueprintPath = null;
     this._editorMode = "automation";
     this._dirty = false;
-    this._setStatus("");
+    this._setEditorStatus("");
     this._clearEditorSession();
     // Hide diagram and inspector
     const diag = this.shadowRoot.getElementById("automation-diagram");
@@ -367,9 +369,9 @@ export const EditorMixin = (Base) => class extends Base {
     this._entityListContextKey = null;
     this._entityListPickerOpen = false;
     // Restore button labels
-    const t = this._t || ((k) => k);
+    this._labelSaveButton(null);
     const saveBtn = this.shadowRoot.getElementById("btn-save");
-    if (saveBtn) { saveBtn.textContent = t("btn_save"); saveBtn.disabled = true; }
+    if (saveBtn) saveBtn.disabled = true;
     // Hide dashboard/blueprint-specific controls
     const sel = this.shadowRoot.getElementById("dashboard-select");
     if (sel) sel.style.display = "none";
@@ -403,19 +405,17 @@ export const EditorMixin = (Base) => class extends Base {
       this._toggleDebugPane(false);
     }
 
-    this.shadowRoot.querySelectorAll(".editor-controls").forEach((el) => {
-      el.style.display = "block";
-    });
-    this.shadowRoot.getElementById("btn-save").textContent = t("ed_save_dashboard");
+    this._labelSaveButton("dashboard");
     this._setEditorContextLabel("dashboard", t("ed_dashboard_editor"));
+    this._setDraftBadge(false);
     // Hide test tab — not applicable for dashboards
     const testBtnD = this.shadowRoot.getElementById("btn-tab-test");
     if (testBtnD) testBtnD.style.display = "none";
-    this._setStatus(t("ed_opening"));
+    this._setEditorStatus(t("ed_opening"));
     this.shadowRoot.getElementById("btn-save").disabled = true;
 
     // Fetch list of all dashboards and populate selector
-    this._setStatus(t("ed_loading_dashboards"));
+    this._setEditorStatus(t("ed_loading_dashboards"));
     try {
       // Use hass.panels — always available, no extra API call
       // Exclude "lovelace" (the default Overview) — it's handled by __default__
@@ -464,7 +464,7 @@ export const EditorMixin = (Base) => class extends Base {
             this.shadowRoot.getElementById("btn-save").disabled = false;
             const dashTitle = sel.options[sel.selectedIndex]?.textContent || "";
             this._setEditorContextLabel("dashboard", dashTitle);
-            this._setStatus(t("ed_editing", { name: dashTitle }));
+            this._setEditorStatus(t("ed_editing", { name: dashTitle }));
             loaded = true;
             break;
           } catch (_e) {
@@ -479,11 +479,11 @@ export const EditorMixin = (Base) => class extends Base {
           this._dirty = false;
           this.shadowRoot.getElementById("btn-save").disabled = false;
           this._setEditorContextLabel("dashboard", t("ed_overview_default"));
-          this._setStatus(t("ed_no_dashboard_config_yet"));
+          this._setEditorStatus(t("ed_no_dashboard_config_yet"));
         }
       }
     } catch (err) {
-      this._setStatus(t("ed_error_loading_dashboard", { msg: err.message || String(err) }), "error");
+      this._setEditorStatus(t("ed_error_loading_dashboard", { msg: err.message || String(err) }), "error");
     }
 
     if (this._editor) setTimeout(() => this._editor.requestMeasure(), 50);
@@ -493,7 +493,7 @@ export const EditorMixin = (Base) => class extends Base {
     if (!this._hass) return;
     const t = this._t || ((k) => k);
     this._currentDashboardPath = urlPath;
-    this._setStatus(t("loading"));
+    this._setEditorStatus(t("loading"));
     this.shadowRoot.getElementById("btn-save").disabled = true;
     try {
       const apiPath = urlPath ? `lovelace/config?url_path=${urlPath}` : "lovelace/config";
@@ -503,7 +503,7 @@ export const EditorMixin = (Base) => class extends Base {
         // Dashboard exists as a panel but has no stored config yet (or is in yaml mode).
         // Show a starter so the user can create initial config.
         config = { title: urlPath || "Home", views: [{ title: "Home", cards: [] }] };
-        this._setStatus(t("ed_no_stored_config_for", { name: urlPath || t("ed_default") }));
+        this._setEditorStatus(t("ed_no_stored_config_for", { name: urlPath || t("ed_default") }));
       } else if (!resp.ok) {
         let errMsg = `HTTP ${resp.status}`;
         try {
@@ -515,14 +515,14 @@ export const EditorMixin = (Base) => class extends Base {
         config = await resp.json();
         const sel = this.shadowRoot.getElementById("dashboard-select");
         const label = sel ? sel.options[sel.selectedIndex]?.textContent : urlPath || t("ed_default");
-        this._setStatus(t("ed_editing", { name: label }));
+        this._setEditorStatus(t("ed_editing", { name: label }));
       }
       this._setEditorContent(this._configToYaml(config));
       this._dirty = false;
       this.shadowRoot.getElementById("btn-save").disabled = false;
     } catch (err) {
       const msg = err instanceof Error ? err.message : (err != null ? String(err) : t("ed_unknown_error"));
-      this._setStatus(t("ed_error_loading_dashboard", { msg }), "error");
+      this._setEditorStatus(t("ed_error_loading_dashboard", { msg }), "error");
     }
   }
 
@@ -533,12 +533,12 @@ export const EditorMixin = (Base) => class extends Base {
     const t = this._t || ((k) => k);
 
     if (!yamlText) {
-      this._setStatus(t("ed_dashboard_empty"), "error");
+      this._setEditorStatus(t("ed_dashboard_empty"), "error");
       return;
     }
 
     btn.disabled = true;
-    this._setStatus(t("ed_saving_dashboard"));
+    this._setEditorStatus(t("ed_saving_dashboard"));
 
     try {
       // Parse YAML server-side → JSON
@@ -591,11 +591,11 @@ export const EditorMixin = (Base) => class extends Base {
       btn.disabled = false;
       this._addChatHistory("user", `I saved the "${historyLabel}" dashboard YAML.`);
       this._addChatHistory("assistant", `[CHANGE] Dashboard "${historyLabel}" saved successfully.`);
-      this._setStatus(t("ed_dashboard_saved", { name: label }), "success");
+      this._setEditorStatus(t("ed_dashboard_saved", { name: label }), "success");
     } catch (err) {
       btn.disabled = false;
       const msg = err instanceof Error ? err.message : (err != null ? String(err) : t("ed_unknown_error"));
-      this._setStatus(t("ed_save_failed", { msg }), "error");
+      this._setEditorStatus(t("ed_save_failed", { msg }), "error");
     }
   }
 
@@ -607,7 +607,7 @@ export const EditorMixin = (Base) => class extends Base {
     const slug = title.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     if (!slug) { alert(t("ed_invalid_dashboard_title")); return; }
 
-    this._setStatus(t("ed_creating_dashboard"));
+    this._setEditorStatus(t("ed_creating_dashboard"));
     try {
       // Use WebSocket API — the REST endpoint doesn't exist in all HA versions
       await this._hass.callWS({
@@ -634,9 +634,9 @@ export const EditorMixin = (Base) => class extends Base {
       this.shadowRoot.getElementById("btn-save").disabled = false;
       // Invalidate dashboard cache so AI sees the new dashboard
       this._dashboardList = null;
-      this._setStatus(t("ed_dashboard_created", { name: title.trim() }));
+      this._setEditorStatus(t("ed_dashboard_created", { name: title.trim() }));
     } catch (err) {
-      this._setStatus(t("ed_create_dashboard_failed", { msg: err.message || String(err) }), "error");
+      this._setEditorStatus(t("ed_create_dashboard_failed", { msg: err.message || String(err) }), "error");
     }
   }
 
@@ -1373,7 +1373,7 @@ export const EditorMixin = (Base) => class extends Base {
     const sectionKey = isScript ? /^(sequence|actions)\s*:/m : /^(actions)\s*:/m;
     const sectionMatch = current.match(sectionKey);
     if (!sectionMatch) {
-      this._setStatus(t("ed_restore_no_actions_section"), "error");
+      this._setEditorStatus(t("ed_restore_no_actions_section"), "error");
       return;
     }
     // Find the insertion point: end of the last action item
@@ -1400,7 +1400,7 @@ export const EditorMixin = (Base) => class extends Base {
     this._setEditorContent(newYaml);
     this._dirty = true;
     this.shadowRoot.getElementById("btn-save").disabled = false;
-    this._setStatus(t("ed_action_restored"), "success");
+    this._setEditorStatus(t("ed_action_restored"), "success");
   }
 
   // Returns child actions for compound action types (used for expand/collapse in diagram)
@@ -2379,7 +2379,7 @@ export const EditorMixin = (Base) => class extends Base {
   async _openBlueprint(path) {
     if (!path || !this._hass) return;
     const t = this._t || ((k) => k);
-    this._setStatus(t("ed_loading_blueprint", { path }));
+    this._setEditorStatus(t("ed_loading_blueprint", { path }));
 
     try {
       const resp = await this._hass.fetchWithAuth(`/api/kyber/blueprint?path=${encodeURIComponent(path)}`);
@@ -2392,7 +2392,6 @@ export const EditorMixin = (Base) => class extends Base {
       const container = this.shadowRoot.getElementById("app-container");
       container.classList.add("editor-open");
       editorPane.classList.add("open");
-      this.shadowRoot.querySelectorAll(".editor-controls").forEach((el) => { el.style.display = "block"; });
       // Show YAML + Test tabs for blueprints (same as automations)
       this._showYamlTab();
       const testBtnB = this.shadowRoot.getElementById("btn-tab-test");
@@ -2405,16 +2404,17 @@ export const EditorMixin = (Base) => class extends Base {
       this._currentAutomationId = null;
       this._currentAutomationConfig = data.config || null; // store parsed config for simulator
       this._setEditorContextLabel("blueprint", path.split("/").pop());
+      this._setDraftBadge(false);
       this._setEditorContent(data.yaml);
       this._dirty = false;
-      this.shadowRoot.getElementById("btn-save").textContent = t("ed_save_blueprint");
+      this._labelSaveButton("blueprint");
       this.shadowRoot.getElementById("btn-save").disabled = false;
       this._updateBlueprintButton(null); // hide "Edit blueprint" while editing the blueprint
-      this._setStatus(t("ed_blueprint_status", { path }));
+      this._setEditorStatus(t("ed_blueprint_status", { path }));
       this._saveEditorSession(path, "blueprint", path.split("/").pop());
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      this._setStatus(t("ed_load_blueprint_failed", { msg }), "error");
+      this._setEditorStatus(t("ed_load_blueprint_failed", { msg }), "error");
     }
   }
 
@@ -2424,7 +2424,7 @@ export const EditorMixin = (Base) => class extends Base {
     const yamlText = this._editor.state.doc.toString();
     const btn = this.shadowRoot.getElementById("btn-save");
     btn.disabled = true;
-    this._setStatus(t("ed_saving_blueprint"));
+    this._setEditorStatus(t("ed_saving_blueprint"));
 
     try {
       const resp = await this._hass.fetchWithAuth("/api/kyber/blueprint", {
@@ -2435,12 +2435,12 @@ export const EditorMixin = (Base) => class extends Base {
       if (!resp.ok) throw new Error(`${resp.status}: ${await resp.text()}`);
       this._dirty = false;
       btn.textContent = t("ae_saved");
-      this._setStatus(t("ed_blueprint_saved", { path: this._currentBlueprintPath }));
-      setTimeout(() => { btn.textContent = t("ed_save_blueprint"); btn.disabled = false; }, 2000);
+      this._setEditorStatus(t("ed_blueprint_saved", { path: this._currentBlueprintPath }));
+      setTimeout(() => { btn.textContent = t("btn_save"); btn.disabled = false; }, 2000);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       btn.disabled = false;
-      this._setStatus(t("ed_save_failed", { msg }), "error");
+      this._setEditorStatus(t("ed_save_failed", { msg }), "error");
     }
   }
 
@@ -2455,6 +2455,22 @@ export const EditorMixin = (Base) => class extends Base {
       blueprint: t("ed_ctx_blueprint"),
     };
     ctxLabel.textContent = `${modeLabels[mode] || mode} > ${label}`;
+    ctxLabel.title = ctxLabel.textContent;
+  }
+
+  // The button only says "Save"; what gets saved is in the head and the tooltip.
+  _labelSaveButton(mode) {
+    const btn = this.shadowRoot.getElementById("btn-save");
+    if (!btn) return;
+    const t = this._t || ((k) => k);
+    const titles = {
+      automation: "ed_save_automation",
+      script: "ed_save_script",
+      dashboard: "ed_save_dashboard",
+      blueprint: "ed_save_blueprint",
+    };
+    btn.textContent = t("btn_save");
+    btn.title = titles[mode] ? t(titles[mode]) : "";
   }
 
   // Re-parse editor YAML server-side to update diagram config.
@@ -2909,7 +2925,7 @@ ${yamlText}`;
       if (fenceMatch) fixedYaml = fenceMatch[1].trim();
 
       if (!fixedYaml) {
-        this._setStatus(t("ed_ai_empty_fix"), "error");
+        this._setEditorStatus(t("ed_ai_empty_fix"), "error");
         if (autofixBtn) { autofixBtn.disabled = false; autofixBtn.textContent = t("ed_autofix"); }
         return;
       }
@@ -2918,7 +2934,7 @@ ${yamlText}`;
       this._showFixPreview(fixedYaml, yamlText, errMsg);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      this._setStatus(t("ed_autofix_failed", { msg }), "error");
+      this._setEditorStatus(t("ed_autofix_failed", { msg }), "error");
       if (autofixBtn) { autofixBtn.disabled = false; autofixBtn.textContent = t("ed_autofix"); }
     }
   }
@@ -2946,11 +2962,11 @@ ${yamlText}`;
     errorBar.querySelector(".yeb-apply").addEventListener("click", () => {
       this._setEditorContent(fixedYaml);
       errorBar.hidden = true;
-      this._setStatus(t("ed_fix_applied"), "success");
+      this._setEditorStatus(t("ed_fix_applied"), "success");
     });
     errorBar.querySelector(".yeb-reject").addEventListener("click", () => {
       errorBar.hidden = true;
-      this._setStatus(t("ed_fix_rejected"));
+      this._setEditorStatus(t("ed_fix_rejected"));
     });
   }
 
@@ -2961,7 +2977,7 @@ ${yamlText}`;
       this._setEditorContent(fixed);
       const errorBar = this.shadowRoot.getElementById("yaml-error-bar");
       if (errorBar) errorBar.hidden = true;
-      this._setStatus((this._t || ((k) => k))("ed_autofixed_empty_blocks"), "success");
+      this._setEditorStatus((this._t || ((k) => k))("ed_autofixed_empty_blocks"), "success");
       return;
     }
     // Send the error to the chat as a guided conversation (a draft in the input stays)
@@ -2981,7 +2997,7 @@ ${yamlText}`;
     const isScript = this._editorMode === "script";
     const apiPath = isScript ? `config/script/config/${configId}` : `config/automation/config/${configId}`;
     const t = this._t || ((k) => k);
-    this._setStatus(isScript ? t("ed_loading_script") : t("ed_loading_automation"));
+    this._setEditorStatus(isScript ? t("ed_loading_script") : t("ed_loading_automation"));
 
     try {
       const config = await this._hass.callApi("GET", apiPath);
@@ -2993,7 +3009,7 @@ ${yamlText}`;
       this._currentAutomationId = configId;
       this._dirty = false;
       this.shadowRoot.getElementById("btn-save").disabled = true;
-      this._setStatus(t("ed_loaded", { id: configId }));
+      this._setEditorStatus(t("ed_loaded", { id: configId }));
       this._renderAutomationDiagram(yamlText);
       // Detect use_blueprint and show/hide the Edit blueprint button
       const blueprintPath = config.use_blueprint?.path || null;
@@ -3001,7 +3017,7 @@ ${yamlText}`;
       this._updateBlueprintButton(blueprintPath);
     } catch (err) {
       const msg = err instanceof Error ? err.message : (err != null ? String(err) : t("ed_unknown_error"));
-      this._setStatus(t("ed_error_loading", { msg }), "error");
+      this._setEditorStatus(t("ed_error_loading", { msg }), "error");
     }
   }
 
@@ -3011,7 +3027,7 @@ ${yamlText}`;
     const isScript = this._editorMode === "script";
     const t = this._t || ((k) => k);
 
-    this._setStatus(t("ae_saving"));
+    this._setEditorStatus(t("ae_saving"));
     const btn = this.shadowRoot.getElementById("btn-save");
     btn.disabled = true;
 
@@ -3066,14 +3082,15 @@ ${yamlText}`;
       this._savedYaml = yamlText; // update baseline for dirty tracking
       this._savedAutomationConfig = this._currentAutomationConfig; // update baseline for deleted-node detection
       this._clearEditorDraft(); // draft is now saved to HA
+      this._setDraftBadge(false);
       const kind = isScript ? "script" : "automation";
       this._addChatHistory("user", `I saved the YAML for ${this._currentAutomationId}.`);
       this._addChatHistory("assistant", `[CHANGE] ${kind} YAML saved: ${this._currentAutomationId}`);
-      this._setStatus(t("ed_saved_check"), "success");
+      this._setEditorStatus(t("ed_saved_check"), "success");
     } catch (err) {
       btn.disabled = false;
       const msg = err instanceof Error ? err.message : (err != null ? String(err) : t("ed_unknown_error"));
-      this._setStatus(t("ed_save_failed", { msg }), "error");
+      this._setEditorStatus(t("ed_save_failed", { msg }), "error");
       // Show error bar with AI fix options for YAML errors
       if (msg.includes("YAML") || msg.includes("parse") || msg.includes("invalid")) {
         this._showYamlError(msg, yamlText);
@@ -3101,6 +3118,11 @@ ${yamlText}`;
 
   _saveEditorDraft(yaml) {
     if (!this._currentAutomationId) return;
+    // Loading fills the editor too; only a text that differs from HA is a draft
+    if (yaml === this._savedYaml) {
+      this._clearEditorDraft();
+      return;
+    }
     try {
       sessionStorage.setItem("kyber_editor_draft", JSON.stringify({ id: String(this._currentAutomationId), yaml }));
     } catch (_) {}
@@ -3115,6 +3137,51 @@ ${yamlText}`;
       sessionStorage.removeItem("kyber_editor_open");
       sessionStorage.removeItem("kyber_editor_draft");
     } catch (_) {}
+  }
+
+  _setDraftBadge(show) {
+    const badge = this.shadowRoot?.getElementById("editor-draft-badge");
+    if (badge) badge.hidden = !show;
+    if (!show) this._closeDraftPopover();
+  }
+
+  _toggleDraftPopover() {
+    const pop = this.shadowRoot?.getElementById("editor-draft-pop");
+    const badge = this.shadowRoot?.getElementById("editor-draft-badge");
+    if (!pop || !badge) return;
+    if (!pop.hidden) {
+      this._closeDraftPopover();
+      return;
+    }
+    pop.hidden = false;
+    // Opens below the badge, shifted left when it would leave the editor pane
+    pop.style.left = "0px";
+    const pane = this.shadowRoot.getElementById("editor-container");
+    const overflow = pop.getBoundingClientRect().right - (pane.getBoundingClientRect().right - 8);
+    if (overflow > 0) pop.style.left = `${-overflow}px`;
+    // Close on a click outside (composedPath reaches into the shadow DOM)
+    const closeHandler = (e) => {
+      const path = e.composedPath ? e.composedPath() : [];
+      if (!path.includes(badge) && !path.includes(pop)) this._closeDraftPopover();
+    };
+    this._draftPopCloseHandler = closeHandler;
+    setTimeout(() => document.addEventListener("click", closeHandler, true), 0);
+  }
+
+  _closeDraftPopover() {
+    const pop = this.shadowRoot?.getElementById("editor-draft-pop");
+    if (pop) pop.hidden = true;
+    if (this._draftPopCloseHandler) {
+      document.removeEventListener("click", this._draftPopCloseHandler, true);
+      this._draftPopCloseHandler = null;
+    }
+  }
+
+  // Throw the restored draft away and show what HA has stored.
+  async _discardEditorDraft() {
+    this._setDraftBadge(false);
+    this._clearEditorDraft();
+    await this._loadAutomation(this._currentAutomationId);
   }
 
   async _restoreEditorState() {
@@ -3142,16 +3209,13 @@ ${yamlText}`;
     const container = this.shadowRoot.getElementById("app-container");
     container.classList.add("editor-open");
     editorPane.classList.add("open");
-    this.shadowRoot.querySelectorAll(".editor-controls").forEach((el) => { el.style.display = "block"; });
 
-    const t = this._t || ((k) => k);
     let ctxType = "automation";
-    let saveBtnText = t("ed_save_automation");
-    if (isScript)    { ctxType = "script";    saveBtnText = t("ed_save_script"); }
-    if (isBlueprint) { ctxType = "blueprint"; saveBtnText = t("ed_save_blueprint"); }
+    if (isScript)    ctxType = "script";
+    if (isBlueprint) ctxType = "blueprint";
     this._setEditorContextLabel(ctxType, this._editorTitle);
+    this._labelSaveButton(ctxType);
     const saveBtn = this.shadowRoot.getElementById("btn-save");
-    if (saveBtn) saveBtn.textContent = saveBtnText;
 
     // Check for an unsaved draft from the previous session
     let draft = null;
@@ -3171,20 +3235,33 @@ ${yamlText}`;
       return; // _openBlueprint handles everything from here
     }
 
+    let config = null;
+    let savedYaml = null;
     if (draft) {
       // Strip any standalone {} / [] left over from old drafts
       draft = this._stripEmptyYamlBlocks(draft);
       // Fetch fresh JSON config so diagram can use the expandable JSON path
       try {
         const cfgPath = isScript ? `config/script/config/${saved.id}` : `config/automation/config/${saved.id}`;
-        const config = await this._hass.callApi("GET", cfgPath);
-        this._currentAutomationConfig = config;
+        config = await this._hass.callApi("GET", cfgPath);
+        savedYaml = this._stripEmptyYamlBlocks(this._configToYaml(config));
       } catch (_) { /* fallback: diagram uses YAML path */ }
-      // Load the draft — show unsaved state so user knows this isn't from HA
+      // Older panels stored a draft for every opened automation, changed or not
+      if (draft === savedYaml) {
+        this._clearEditorDraft();
+        draft = null;
+      }
+    }
+
+    if (draft) {
+      this._currentAutomationConfig = config;
+      this._savedYaml = savedYaml;
+      this._savedAutomationConfig = config;
+      // Load the draft — the badge in the head says this isn't from HA
       this._setEditorContent(draft);
       this._dirty = true;
       if (saveBtn) saveBtn.disabled = false;
-      this._setStatus(t("ed_draft_restored"), "warning");
+      this._setDraftBadge(true);
       // Re-parse draft YAML to get accurate JSON config (draft may differ from saved)
       this._reparseEditorConfig(draft);
       this._renderAutomationDiagram(draft);

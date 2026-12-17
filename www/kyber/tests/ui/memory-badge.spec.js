@@ -23,7 +23,7 @@ test.describe("Memory badge", () => {
     await gotoHarness(page);
   });
 
-  test("memory badge is visible in the sidebar-brand area", async ({ page }) => {
+  test("memory badge is visible in the header", async ({ page }) => {
     const badge = page.locator("#memory-badge");
     await expect(badge).toBeVisible();
     await page.screenshot({ path: "screenshots/memory-badge-visible.png" });
@@ -139,8 +139,8 @@ test.describe("Memory badge", () => {
     await page.screenshot({ path: "screenshots/memory-badge-pulse.png" });
   });
 
-  test("autopilot badge is visible in the sidebar-brand area", async ({ page }) => {
-    // Autopilot badge should be in sidebar-brand (next to memory badge), not status bar
+  test("autopilot badge is visible in the header", async ({ page }) => {
+    // Autopilot badge sits in the header, next to the memory badge
     const badge = page.locator("#autopilot-badge");
     await expect(badge).toBeAttached();
     // When inactive it should be hidden (display:none via CSS)

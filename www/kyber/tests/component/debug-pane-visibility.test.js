@@ -122,3 +122,34 @@ describe("debug pane visibility", () => {
     expect(chat.classList.contains("debug-standalone")).toBe(true);
   });
 });
+
+describe("memory popover 'view all' link", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("opens the embedded debug pane on the memory tab without leaving the panel", async () => {
+    const { element } = renderPanel("chat");
+    await element._applyModeAndDebugFlag();
+    const pushState = vi.spyOn(window.history, "pushState");
+
+    const shadow = element.shadowRoot;
+    shadow.querySelector('.debug-tab[data-debug-tab="last_turn"]').click();
+    shadow.getElementById("btn-memory-view-all").click();
+
+    expect(pushState).not.toHaveBeenCalled();
+    expect(shadow.getElementById("debug-pane").hasAttribute("hidden")).toBe(false);
+    expect(shadow.getElementById("memory-popover").hasAttribute("hidden")).toBe(true);
+    expect(element._renderDebugTab).toHaveBeenLastCalledWith("memory");
+    const active = [...shadow.querySelectorAll(".debug-tab.active")].map((b) => b.dataset.debugTab);
+    expect(active).toEqual(["memory"]);
+    pushState.mockRestore();
+  });
+
+  it("hides the link for non-admin users, who have no debug pane", async () => {
+    const { element } = renderPanel("chat", false, false);
+    await element._applyModeAndDebugFlag();
+
+    expect(element.shadowRoot.getElementById("btn-memory-view-all").style.display).toBe("none");
+  });
+});

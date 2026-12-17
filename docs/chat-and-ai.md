@@ -83,6 +83,19 @@ The switch.espresso_machine [☕ Espresso Machine  off] is currently off.
 - Chips refresh automatically on every HA state update
 - Hover the assistant bubble to reveal the **📋 copy** and **👍 👎 feedback** buttons
 
+### How answers are formatted
+
+Answers are Markdown: headings, bullet and numbered lists, **bold**, and
+tables (`| a | b |` with a `|---|---|` line under the header; `---:` aligns a
+column right, `:--:` centres it). Wide tables scroll sideways; entity IDs in a
+cell become entity chips. A table the model wrote into a single line is split
+into its rows.
+
+A list item that is nothing but a short bold text (`- **Yes**`) is an option:
+it becomes a button that sends that text as your next message. Bold anywhere
+else (labels such as `**Total:**`, words in a sentence, table cells) stays
+plain bold text.
+
 ### Area approval bar
 
 When the AI detects entities with no area assigned, a compact approval bar appears **pinned at the top of the chat window**:
@@ -214,7 +227,7 @@ Type a slash command in the prompt box:
 /autopilot off
 ```
 
-An **⚡ AUTOPILOT ON** badge pulses orange in the status bar whenever autopilot is active.
+An **⚡ AUTOPILOT ON** badge pulses orange in the header whenever autopilot is active.
 
 ![Autopilot badge active](images/13-autopilot-badge-active.png)
 

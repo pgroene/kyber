@@ -41,7 +41,6 @@ async function openAutomationEditor(page, cfg = AUTOMATION_CONFIG) {
     panel._editorMode = "automation";
     panel.shadowRoot.getElementById("app-container").classList.add("editor-open");
     panel.shadowRoot.getElementById("editor-container").classList.add("open");
-    panel.shadowRoot.querySelectorAll(".editor-controls").forEach((el) => (el.style.display = "block"));
     panel._showYamlTab();
     const testBtn = panel.shadowRoot.getElementById("btn-tab-test");
     if (testBtn) testBtn.style.display = "";
@@ -275,7 +274,6 @@ test.describe("Editor — Test tab hidden for dashboard", () => {
       panel._editorMode = "dashboard";
       panel.shadowRoot.getElementById("app-container").classList.add("editor-open");
       panel.shadowRoot.getElementById("editor-container").classList.add("open");
-      panel.shadowRoot.querySelectorAll(".editor-controls").forEach((el) => (el.style.display = "block"));
       const testBtn = panel.shadowRoot.getElementById("btn-tab-test");
       if (testBtn) testBtn.style.display = "none";
     });

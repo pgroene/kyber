@@ -13,7 +13,7 @@ test.describe("Editor — context breadcrumb", () => {
   });
 
   test("context label is hidden when editor is closed", async ({ page }) => {
-    // editor-context-label has .editor-controls → display:none when editor not open
+    // The label lives in the editor head, which is hidden with the closed editor pane
     const label = page.locator("#editor-context-label");
     await expect(label).not.toBeVisible();
   });
@@ -27,9 +27,6 @@ test.describe("Editor — context breadcrumb", () => {
       if (!panel._editor) panel._initEditor(editorContainer);
       panel.shadowRoot.getElementById("app-container").classList.add("editor-open");
       editorContainer.classList.add("open");
-      panel.shadowRoot.querySelectorAll(".editor-controls").forEach((el) => {
-        el.style.display = "block";
-      });
       panel.shadowRoot.getElementById("editor-context-label").textContent = "Morning Lights";
     });
 
@@ -56,7 +53,8 @@ test.describe("Editor — context breadcrumb", () => {
 
     const label = page.locator("#editor-context-label");
     await expect(label).toContainText("automation > Sunup");
-    await expect(page.locator("#btn-save")).toContainText("Save automation");
+    await expect(page.locator("#btn-save")).toHaveText("Save");
+    await expect(page.locator("#btn-save")).toHaveAttribute("title", "Save automation");
     await expect(page.locator("#btn-new-dashboard")).toBeHidden();
 
     await page.screenshot({ path: "screenshots/editor-toolbar-automation.png" });
@@ -70,9 +68,6 @@ test.describe("Editor — context breadcrumb", () => {
       if (!panel._editor) panel._initEditor(editorContainer);
       panel.shadowRoot.getElementById("app-container").classList.add("editor-open");
       editorContainer.classList.add("open");
-      panel.shadowRoot.querySelectorAll(".editor-controls").forEach((el) => {
-        el.style.display = "block";
-      });
       panel.shadowRoot.getElementById("editor-context-label").textContent = "Sunup";
     });
 
@@ -94,9 +89,6 @@ test.describe("Editor — context breadcrumb", () => {
       if (!panel._editor) panel._initEditor(editorContainer);
       panel.shadowRoot.getElementById("app-container").classList.add("editor-open");
       editorContainer.classList.add("open");
-      panel.shadowRoot.querySelectorAll(".editor-controls").forEach((el) => {
-        el.style.display = "block";
-      });
       panel.shadowRoot.getElementById("editor-context-label").textContent = "Overview (default)";
     });
 

@@ -38,7 +38,7 @@ describe("i18n — intact locales", () => {
   it("de: uses real umlauts", () => {
     const t = getT("de");
     expect(t("btn_clear_history")).toBe("Verlauf löschen");
-    expect(t("btn_close_editor")).toBe("✕ Editor schließen");
+    expect(t("btn_close_editor")).toBe("Editor schließen");
     expect(t("cmd_confirm_execute")).toBe("▶ Ausführen");
     expect(t("greeting")).toContain("Entitäten");
   });

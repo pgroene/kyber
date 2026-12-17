@@ -68,7 +68,7 @@ describe("_saveDashboard", () => {
   it("shows success status after saving", async () => {
     const { element } = setupWithEditor();
     await element._saveDashboard();
-    const bar = element.shadowRoot.getElementById("status-bar");
+    const bar = element.shadowRoot.getElementById("editor-status");
     expect(bar.textContent).toContain("saved ✓");
   });
 
@@ -95,7 +95,7 @@ describe("_saveDashboard", () => {
     }));
     const { element } = setupWithEditor();
     await element._saveDashboard();
-    const bar = element.shadowRoot.getElementById("status-bar");
+    const bar = element.shadowRoot.getElementById("editor-status");
     expect(bar.textContent).toContain("Save failed");
     expect(bar.textContent).toContain("Invalid dashboard config");
     expect(bar.textContent).not.toContain("undefined");
@@ -104,7 +104,7 @@ describe("_saveDashboard", () => {
   it("shows 'cannot save' when YAML is empty", async () => {
     const { element } = setupWithEditor("my_dash", "   ");
     await element._saveDashboard();
-    const bar = element.shadowRoot.getElementById("status-bar");
+    const bar = element.shadowRoot.getElementById("editor-status");
     expect(bar.textContent).toContain("Cannot save");
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -120,7 +120,7 @@ describe("_saveDashboard", () => {
     }));
     const { element } = setupWithEditor();
     await element._saveDashboard();
-    const bar = element.shadowRoot.getElementById("status-bar");
+    const bar = element.shadowRoot.getElementById("editor-status");
     expect(bar.textContent).toContain("storage mode");
     expect(bar.textContent).not.toContain("undefined");
   });

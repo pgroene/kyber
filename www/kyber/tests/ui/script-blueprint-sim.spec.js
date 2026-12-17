@@ -78,7 +78,6 @@ async function openScriptEditor(page) {
     panel._editorMode = "script";
     panel.shadowRoot.getElementById("app-container").classList.add("editor-open");
     panel.shadowRoot.getElementById("editor-container").classList.add("open");
-    panel.shadowRoot.querySelectorAll(".editor-controls").forEach((el) => (el.style.display = "block"));
     panel._showYamlTab();
     const testBtn = panel.shadowRoot.getElementById("btn-tab-test");
     if (testBtn) testBtn.style.display = "";
@@ -97,7 +96,6 @@ async function openBlueprintEditor(page) {
     panel._editorMode = "blueprint";
     panel.shadowRoot.getElementById("app-container").classList.add("editor-open");
     panel.shadowRoot.getElementById("editor-container").classList.add("open");
-    panel.shadowRoot.querySelectorAll(".editor-controls").forEach((el) => (el.style.display = "block"));
     panel._showYamlTab();
     const testBtn = panel.shadowRoot.getElementById("btn-tab-test");
     if (testBtn) testBtn.style.display = "";

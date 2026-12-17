@@ -21,6 +21,25 @@ function _pauseUnlessStopped(ms, signal) {
   });
 }
 
+// Markdown tables (GFM): a row starts and ends with "|", the second line separates the header.
+const TABLE_ROW_RE = /^\s*\|.*\|\s*$/;
+const TABLE_SEPARATOR_RE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)+\|?\s*$/;
+// A table squeezed into one line: header, "| |", separator, "| |", rows …
+const INLINE_TABLE_RE = /^\s*\|.*\|\s+\|\s*:?-{3,}/;
+// A list item that is only a short bold text: an option the user can pick
+const CHOICE_ITEM_RE = /^\*\*[^*\n]{1,40}\*\*[.:!?]?$/;
+
+/** The cells of a table row, without the outer pipes. */
+export function tableCells(line) {
+  return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+}
+
+/** One line holding a whole table becomes one line per row; any other line stays as it is. */
+export function splitInlineTable(line) {
+  if (!INLINE_TABLE_RE.test(line)) return [line];
+  return line.trim().replace(/^\|/, "").replace(/\|$/, "").split(/\|\s+\|/).map((r) => `| ${r.trim()} |`);
+}
+
 /** A chat request that failed with an HTTP status; `body` is the response text. */
 export class ChatHttpError extends Error {
   constructor(status, body) {
@@ -368,7 +387,8 @@ export const AIMixin = (Base) => class extends Base {
       this._addChatHistory("user", p);
       this._appendMessage(p, "user");
     }
-    this._setStatus(t("ai_status_asking"));
+    // The chat shows the turn itself; only drop a stale message from the last one
+    this._setStatus("");
     this._showThinking();
     const requestId = (crypto.randomUUID && crypto.randomUUID()) || (Date.now() + "-" + Math.random().toString(36).slice(2));
 
@@ -541,8 +561,6 @@ export const AIMixin = (Base) => class extends Base {
         this._showToolLog(data.tool_log);
       }
 
-      this._setStatus(t("ai_status_done"));
-
       // Update context badge with live entity/automation counts
       if (data.context_stats) {
         this._updateContextBadge(data.context_stats);
@@ -639,14 +657,26 @@ export const AIMixin = (Base) => class extends Base {
     return "";
   }
 
+  // Display a state the way HA's own UI does (display precision, unit, translated
+  // states); the raw state stays the fallback for a hass object without the formatter.
+  _formatEntityState(stateObj) {
+    if (!stateObj) return "";
+    if (typeof this._hass?.formatEntityState === "function") {
+      try {
+        return this._hass.formatEntityState(stateObj);
+      } catch { /* fall back to the raw state */ }
+    }
+    return stateObj.state || "";
+  }
+
   _entityChip(entityId) {
     const t = this._t || ((k) => k);
     const state = this._hass?.states?.[entityId];
     const domain = entityId.split(".")[0];
     const icon = this._domainIcon(domain);
     const name = state?.attributes?.friendly_name || entityId;
-    const stateVal = state?.state || "";
-    const stateClass = this._stateClass(stateVal);
+    const stateVal = this._formatEntityState(state);
+    const stateClass = this._stateClass(state?.state || "");
     const domainClass = `domain-${domain.replace(/_/g, "-")}`;
     const missingClass = state ? "" : "entity-chip-missing";
     const span = document.createElement("span");
@@ -672,7 +702,7 @@ export const AIMixin = (Base) => class extends Base {
       const entityId = chip.dataset.entityId;
       const state = this._hass.states[entityId];
       if (!state) return;
-      const stateVal = state.state;
+      const stateVal = this._formatEntityState(state);
       const name = state.attributes?.friendly_name || entityId;
       const nameSpan = chip.querySelector(".entity-chip-name");
       const stateSpan = chip.querySelector(".entity-chip-state");
@@ -687,7 +717,7 @@ export const AIMixin = (Base) => class extends Base {
       }
       // Refresh state class
       chip.classList.remove("state-on", "state-off", "state-unavailable");
-      const sc = this._stateClass(stateVal);
+      const sc = this._stateClass(state.state);
       if (sc) chip.classList.add(sc);
       // Entity is now known — remove missing indicator if present
       if (chip.classList.contains("entity-chip-missing")) {
@@ -800,7 +830,7 @@ export const AIMixin = (Base) => class extends Base {
         const icon = this._domainIcon(domain);
         const liveState = this._hass?.states?.[entityId];
         const name = liveState?.attributes?.friendly_name || info.name || entityId.split(".")[1];
-        const stateVal = liveState?.state || info.state || "";
+        const stateVal = this._formatEntityState(liveState) || info.state || "";
         const card = document.createElement("div");
         card.className = "entity-result-card";
         card.title = `${name}\n${entityId}`;
@@ -819,19 +849,24 @@ export const AIMixin = (Base) => class extends Base {
   /**
    * Lightweight markdown-to-DOM renderer.
    * Handles: headings, bullet lists (*, -, +, nested), numbered lists,
-   * **bold** inline (as clickable choice buttons when onChoiceClick is provided),
-   * and paragraphs. Appends rendered nodes directly into `container`.
+   * tables (GFM pipes), **bold** inline and paragraphs. Appends rendered
+   * nodes directly into `container`.
+   *
+   * A list item that is nothing but a short **bold** text is an option the
+   * user can pick: with `onChoiceClick` it becomes a choice button. Bold
+   * elsewhere (labels, paragraphs, table cells) stays bold text, so a click
+   * on "Total:" or "18,41" does not send it as a question.
    */
   _renderMarkdown(text, container, onChoiceClick = null) {
-    const lines = text.split("\n");
+    const lines = text.split("\n").flatMap(splitInlineTable);
     let i = 0;
 
-    const appendInline = (parent, str) => {
+    const appendInline = (parent, str, asChoice = false) => {
       if (!str) return;
       const parts = str.split(/(\*\*[^*\n]+\*\*)/g);
       parts.forEach((part) => {
         const m = part.match(/^\*\*([^*]+)\*\*$/);
-        if (m && onChoiceClick) {
+        if (m && asChoice && onChoiceClick) {
           const btn = document.createElement("button");
           btn.className = "inline-choice";
           btn.textContent = m[1];
@@ -869,15 +904,49 @@ export const AIMixin = (Base) => class extends Base {
           continue;
         }
         const li = document.createElement("li");
-        appendInline(li, match[2]);
+        appendInline(li, match[2], CHOICE_ITEM_RE.test(match[2].trim()));
         list.appendChild(li);
         i++;
       }
       return list;
     };
 
+    const buildTable = () => {
+      const header = tableCells(lines[i]);
+      const aligns = tableCells(lines[i + 1]).map((c) =>
+        c.startsWith(":") && c.endsWith(":") ? "center" : c.endsWith(":") ? "right" : "");
+      i += 2;
+      const wrap = document.createElement("div");
+      wrap.className = "md-table-wrap";
+      const table = document.createElement("table");
+      table.className = "md-table";
+      const row = (cells, tag, parent) => {
+        const tr = document.createElement("tr");
+        header.forEach((_, col) => {
+          const cell = document.createElement(tag);
+          if (aligns[col]) cell.style.textAlign = aligns[col];
+          appendInline(cell, cells[col] || "");
+          tr.appendChild(cell);
+        });
+        parent.appendChild(tr);
+      };
+      row(header, "th", table.createTHead());
+      const body = table.createTBody();
+      while (i < lines.length && TABLE_ROW_RE.test(lines[i])) {
+        row(tableCells(lines[i]), "td", body);
+        i++;
+      }
+      wrap.appendChild(table);
+      return wrap;
+    };
+
     while (i < lines.length) {
       const line = lines[i];
+
+      if (TABLE_ROW_RE.test(line) && TABLE_SEPARATOR_RE.test(lines[i + 1] || "")) {
+        container.appendChild(buildTable());
+        continue;
+      }
 
       const hm = line.match(/^(#{1,4})\s+(.+)/);
       if (hm) {
@@ -894,7 +963,8 @@ export const AIMixin = (Base) => class extends Base {
       if (!line.trim()) { i++; continue; }
 
       const p = document.createElement("p");
-      while (i < lines.length && lines[i].trim() && !/^[#]|^\s*[*\-+]\s|^\s*\d+\./.test(lines[i])) {
+      while (i < lines.length && lines[i].trim() && !/^[#]|^\s*[*\-+]\s|^\s*\d+\./.test(lines[i])
+             && !(TABLE_ROW_RE.test(lines[i]) && TABLE_SEPARATOR_RE.test(lines[i + 1] || ""))) {
         appendInline(p, lines[i].trim());
         p.appendChild(document.createTextNode(" "));
         i++;
@@ -1402,7 +1472,7 @@ export const AIMixin = (Base) => class extends Base {
         this._setEditorContent(block);
         applyBtn.disabled = true;
         applyBtn.textContent = t("ai_yaml_applied");
-        this._setStatus(this._editorMode === "dashboard"
+        this._setEditorStatus(this._editorMode === "dashboard"
           ? t("ai_yaml_applied_dashboard_status")
           : t("ai_yaml_applied_editor_status"));
       });

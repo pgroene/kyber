@@ -44,7 +44,7 @@ describe("Bug 1: auto-executing read-only tool plans", () => {
     const history = element.shadowRoot.getElementById("chat-history");
     expect(history.textContent).not.toMatch(/promptInput is not defined/);
     expect(history.textContent).not.toMatch(/Tool fetch failed/);
-    const bar = element.shadowRoot.getElementById("status-bar");
+    const bar = element.shadowRoot.getElementById("header-status");
     expect(bar.textContent).not.toMatch(/promptInput is not defined/);
     // The tool result was rendered
     expect(history.textContent).toContain("get_entity_state");
@@ -75,7 +75,7 @@ describe("Bug 1: auto-executing read-only tool plans", () => {
     const history = element.shadowRoot.getElementById("chat-history");
     expect(history.textContent).toContain("Tool fetch failed");
     expect(history.textContent).not.toContain("light.desk");
-    const bar = element.shadowRoot.getElementById("status-bar");
+    const bar = element.shadowRoot.getElementById("header-status");
     expect(bar.className).toContain("error");
     expect(bar.textContent).toContain("Tool fetch failed");
   });
