@@ -134,6 +134,10 @@ async function showTemplateInspector(page) {
     const pos = panel._editor.state.doc.line(lineIndex + 1).from;
     panel._editor.dispatch({ selection: { anchor: pos }, scrollIntoView: true });
     panel._updateTemplateInspector(lineIndex, yaml, pos);
+    // The dispatch above only moves the cursor; the state under test is set directly.
+    // Drop the debounced inspector update it scheduled, or it fires after
+    // its 250 ms delay (late under load) and re-evaluates the panels for the cursor line.
+    clearTimeout(panel._inspectorDebounce);
   });
 }
 
@@ -146,6 +150,10 @@ async function showEntityListPicker(page) {
     const pos = panel._editor.state.doc.line(lineIndex + 1).from;
     panel._editor.dispatch({ selection: { anchor: pos }, scrollIntoView: true });
     panel._updateEntityListPicker(lineIndex, yaml, pos);
+    // The dispatch above only moves the cursor; the state under test is set directly.
+    // Drop the debounced inspector update it scheduled, or it fires after
+    // its 250 ms delay (late under load) and re-evaluates the panels for the cursor line.
+    clearTimeout(panel._inspectorDebounce);
   });
 }
 
@@ -222,6 +230,27 @@ test.describe("Editor regressions (real CodeMirror)", () => {
 
     await showEntityListPicker(page);
     await expect.poll(async () => page.evaluate(() =>
+      !!window.__panel.shadowRoot.getElementById("entity-list-picker")?.hidden
+    )).toBe(true);
+
+    // The real cursor-driven update (debounced) on the same block must keep it closed.
+    // Wait until that update has actually run instead of assuming how long it takes.
+    await page.evaluate(() => {
+      const panel = window.__panel;
+      window.__pickerUpdateRuns = 0;
+      const update = panel._updateEntityListPicker.bind(panel);
+      panel._updateEntityListPicker = (...args) => {
+        window.__pickerUpdateRuns += 1;
+        return update(...args);
+      };
+      const yaml = panel._editor.state.doc.toString();
+      const lines = yaml.split("\n");
+      const lineIndex = lines.findIndex((l) => l.includes("sensor.house_energy_management_mode"));
+      const pos = panel._editor.state.doc.line(lineIndex + 1).from + 1;
+      panel._editor.dispatch({ selection: { anchor: pos } });
+    });
+    await expect.poll(() => page.evaluate(() => window.__pickerUpdateRuns)).toBeGreaterThan(0);
+    expect(await page.evaluate(() =>
       !!window.__panel.shadowRoot.getElementById("entity-list-picker")?.hidden
     )).toBe(true);
 
