@@ -16,5 +16,5 @@ test("unreadable plan block shows a visible notice with the raw text", async ({ 
   await expect(note).toBeVisible();
   await note.locator("summary").click();
   await expect(note.locator("pre")).toContainText('"summary": oops');
-  await page.screenshot({ path: "screenshots/plan-unreadable.png" });
+  await page.screenshot({ path: test.info().outputPath("plan-unreadable.png") });
 });

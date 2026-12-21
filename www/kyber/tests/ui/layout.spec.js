@@ -48,7 +48,7 @@ test.describe("Layout — column order", () => {
     expect(editorBox).toBeTruthy();
     // Chat must be to the left of the editor
     expect(chatBox.x).toBeLessThan(editorBox.x);
-    await page.screenshot({ path: "screenshots/layout-2col.png" });
+    await page.screenshot({ path: test.info().outputPath("layout-2col.png") });
   });
 
   test("editor is in the middle column when simulator is open", async ({ page }) => {
@@ -67,7 +67,7 @@ test.describe("Layout — column order", () => {
     // Order: chat < editor < sim  (left → right)
     expect(chatBox.x).toBeLessThan(editorBox.x);
     expect(editorBox.x).toBeLessThan(simBox.x);
-    await page.screenshot({ path: "screenshots/layout-3col.png" });
+    await page.screenshot({ path: test.info().outputPath("layout-3col.png") });
   });
 
   test("simulator is the rightmost column when open", async ({ page }) => {
@@ -80,7 +80,7 @@ test.describe("Layout — column order", () => {
 
     // Simulator right-edge must be >= editor right-edge
     expect(simBox.x + simBox.width).toBeGreaterThanOrEqual(editorBox.x + editorBox.width);
-    await page.screenshot({ path: "screenshots/layout-sim-rightmost.png" });
+    await page.screenshot({ path: test.info().outputPath("layout-sim-rightmost.png") });
   });
 });
 
@@ -132,7 +132,7 @@ test.describe("Layout — one header, editor controls at the bottom", () => {
     await expect(page.locator("#btn-save")).toHaveClass(/dirty/);
     await expect(page.locator("#btn-save")).toBeVisible();
     await expect(page.locator("#btn-close-editor")).toBeVisible();
-    await page.screenshot({ path: "screenshots/layout-editor-bar.png" });
+    await page.screenshot({ path: test.info().outputPath("layout-editor-bar.png") });
   });
 
   test("editor head is the first row: breadcrumb, draft badge, close at the right", async ({ page }) => {
@@ -182,7 +182,7 @@ test.describe("Layout — one header, editor controls at the bottom", () => {
     await expect(page.locator("#btn-save")).toHaveText("Save");
     // The add-entity picker stays out of sight until the cursor asks for it
     await expect(page.locator("#entity-list-picker")).toBeHidden();
-    await page.screenshot({ path: "screenshots/layout-editor-head.png" });
+    await page.screenshot({ path: test.info().outputPath("layout-editor-head.png") });
   });
 });
 
@@ -222,7 +222,7 @@ test.describe("Layout — independent scroll areas", () => {
     // The editor pane starts right below the toolbar and stays visible.
     expect(metrics.editorTop).toBeGreaterThanOrEqual(0);
     expect(metrics.editorTop).toBeLessThan(metrics.viewport);
-    await page.screenshot({ path: "screenshots/layout-independent-scroll.png" });
+    await page.screenshot({ path: test.info().outputPath("layout-independent-scroll.png") });
   });
 });
 
@@ -263,7 +263,7 @@ test.describe("Layout — debug pane placement", () => {
     expect(b.debug.x).toBeLessThanOrEqual(b.container.x + 2);
     expect(b.debug.right).toBeGreaterThanOrEqual(b.container.right - 2);
     expect(b.debug.y).toBeGreaterThanOrEqual(b.chat.bottom - 2);
-    await page.screenshot({ path: "screenshots/layout-debug-under-chat.png" });
+    await page.screenshot({ path: test.info().outputPath("layout-debug-under-chat.png") });
   });
 
   test("debug pane keeps the full width when the editor opens", async ({ page }) => {
@@ -281,7 +281,7 @@ test.describe("Layout — debug pane placement", () => {
     expect(b.debug.y).toBeGreaterThanOrEqual(b.chat.bottom - 2);
     expect(b.debug.y).toBeGreaterThanOrEqual(b.editor.bottom - 2);
     expect(Math.abs(b.editor.bottom - b.chat.bottom)).toBeLessThanOrEqual(2);
-    await page.screenshot({ path: "screenshots/layout-debug-full-width-editor.png" });
+    await page.screenshot({ path: test.info().outputPath("layout-debug-full-width-editor.png") });
   });
 
   test("debug pane spans all three columns with the simulator open", async ({ page }) => {
@@ -328,7 +328,7 @@ test.describe("Layout — debug pane placement", () => {
 
     // Debug pane top must be >= input area top (i.e., below or at same level)
     expect(debugBox.y).toBeGreaterThanOrEqual(inputBox.y);
-    await page.screenshot({ path: "screenshots/layout-debug-below-input.png" });
+    await page.screenshot({ path: test.info().outputPath("layout-debug-below-input.png") });
   });
 
   test("debug pane stays visible when editor opens", async ({ page }) => {
@@ -339,7 +339,7 @@ test.describe("Layout — debug pane placement", () => {
     await openEditor(page);
     // Debug pane must still be visible
     await expect(page.locator("#debug-pane")).toBeVisible();
-    await page.screenshot({ path: "screenshots/layout-debug-with-editor-open.png" });
+    await page.screenshot({ path: test.info().outputPath("layout-debug-with-editor-open.png") });
   });
 });
 

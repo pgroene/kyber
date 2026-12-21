@@ -13,7 +13,7 @@ test.describe("Command card — confirm button", () => {
     await expect(btn).toBeVisible();
     await expect(btn).toContainText("▶ Execute");
 
-    await page.screenshot({ path: "screenshots/command-confirm-before.png" });
+    await page.screenshot({ path: test.info().outputPath("command-confirm-before.png") });
   });
 
   test("confirm button fires the onConfirm action and shows ✓ Done", async ({ page }) => {
@@ -30,7 +30,7 @@ test.describe("Command card — confirm button", () => {
     // Button text should change to Done (or similar) after confirm
     await expect(page.locator(".btn-cmd-execute")).toContainText(/done|✓/i, { timeout: 5_000 });
 
-    await page.screenshot({ path: "screenshots/command-confirm-done.png" });
+    await page.screenshot({ path: test.info().outputPath("command-confirm-done.png") });
 
     expect(confirmCalled).toBe(true);
   });
@@ -44,7 +44,7 @@ test.describe("Command card — confirm button", () => {
     await page.locator(".btn-cmd-cancel").click();
 
     await expect(card).not.toBeVisible({ timeout: 3_000 });
-    await page.screenshot({ path: "screenshots/command-cancel.png" });
+    await page.screenshot({ path: test.info().outputPath("command-cancel.png") });
   });
 
   test("danger styling applied for destructive actions", async ({ page }) => {
@@ -56,6 +56,6 @@ test.describe("Command card — confirm button", () => {
     // Danger button should have the danger class
     await expect(btn).toHaveClass(/danger/);
 
-    await page.screenshot({ path: "screenshots/command-danger.png" });
+    await page.screenshot({ path: test.info().outputPath("command-danger.png") });
   });
 });

@@ -26,14 +26,14 @@ test.describe("Memory badge", () => {
   test("memory badge is visible in the header", async ({ page }) => {
     const badge = page.locator("#memory-badge");
     await expect(badge).toBeVisible();
-    await page.screenshot({ path: "screenshots/memory-badge-visible.png" });
+    await page.screenshot({ path: test.info().outputPath("memory-badge-visible.png") });
   });
 
   test("memory badge shows count after loading", async ({ page }) => {
     const countEl = page.locator("#memory-count");
     // Should show 7 after the knowledge API resolves
     await expect(countEl).toHaveText("7", { timeout: 5_000 });
-    await page.screenshot({ path: "screenshots/memory-badge-count.png" });
+    await page.screenshot({ path: test.info().outputPath("memory-badge-count.png") });
   });
 
   test("memory badge shows … before knowledge loads", async ({ page }) => {
@@ -54,7 +54,7 @@ test.describe("Memory badge", () => {
     // Click to open
     await badge.click();
     await expect(popover).toBeVisible();
-    await page.screenshot({ path: "screenshots/memory-badge-popover-open.png" });
+    await page.screenshot({ path: test.info().outputPath("memory-badge-popover-open.png") });
   });
 
   test("clicking the memory badge again closes the popover", async ({ page }) => {
@@ -74,7 +74,7 @@ test.describe("Memory badge", () => {
 
     const body = page.locator("#memory-popover-body");
     await expect(body).toContainText("No facts recalled");
-    await page.screenshot({ path: "screenshots/memory-badge-popover-no-recall.png" });
+    await page.screenshot({ path: test.info().outputPath("memory-badge-popover-no-recall.png") });
   });
 
   test("popover shows recalled facts after an AI turn that used knowledge", async ({ page }) => {
@@ -109,7 +109,7 @@ test.describe("Memory badge", () => {
     const body = page.locator("#memory-popover-body");
     await expect(body).toContainText("entity_alias");
     await expect(body).toContainText("espresso");
-    await page.screenshot({ path: "screenshots/memory-badge-popover-recalled.png" });
+    await page.screenshot({ path: test.info().outputPath("memory-badge-popover-recalled.png") });
   });
 
   test("memory badge gets the recalled CSS class after an AI turn with knowledge", async ({ page }) => {
@@ -136,7 +136,7 @@ test.describe("Memory badge", () => {
 
     // Badge should have the recalled class for the pulse animation
     await expect(page.locator("#memory-badge")).toHaveClass(/memory-badge--recalled/);
-    await page.screenshot({ path: "screenshots/memory-badge-pulse.png" });
+    await page.screenshot({ path: test.info().outputPath("memory-badge-pulse.png") });
   });
 
   test("autopilot badge is visible in the header", async ({ page }) => {
@@ -150,6 +150,6 @@ test.describe("Memory badge", () => {
       window.__panel._updateAutopilotBadge();
     });
     await expect(badge).toBeVisible();
-    await page.screenshot({ path: "screenshots/autopilot-badge-active.png" });
+    await page.screenshot({ path: test.info().outputPath("autopilot-badge-active.png") });
   });
 });

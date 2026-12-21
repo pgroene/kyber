@@ -20,7 +20,7 @@ test.describe("Plan card — execute button", () => {
     await expect(btn).toBeVisible();
     await expect(btn).toContainText("Execute");
 
-    await page.screenshot({ path: "screenshots/plan-execute-before.png" });
+    await page.screenshot({ path: test.info().outputPath("plan-execute-before.png") });
   });
 
   test("execute button shows ✓ Done after a successful API response", async ({ page }) => {
@@ -39,7 +39,7 @@ test.describe("Plan card — execute button", () => {
     // Wait for the success indicator to appear
     await expect(page.locator(".plan-result.success")).toBeVisible({ timeout: 5_000 });
 
-    await page.screenshot({ path: "screenshots/plan-execute-success.png" });
+    await page.screenshot({ path: test.info().outputPath("plan-execute-success.png") });
 
     await expect(page.locator(".plan-result")).toContainText("Done");
   });
@@ -58,7 +58,7 @@ test.describe("Plan card — execute button", () => {
 
     await expect(page.locator(".plan-result.error")).toBeVisible({ timeout: 5_000 });
 
-    await page.screenshot({ path: "screenshots/plan-execute-error.png" });
+    await page.screenshot({ path: test.info().outputPath("plan-execute-error.png") });
   });
 
   test("undo button is shown after execution and fires undo API", async ({ page }) => {
@@ -93,7 +93,7 @@ test.describe("Plan card — execute button", () => {
     await page.locator(".btn-undo").click();
     await expect(page.locator(".plan-result.success")).toBeVisible({ timeout: 5_000 });
 
-    await page.screenshot({ path: "screenshots/plan-undo.png" });
+    await page.screenshot({ path: test.info().outputPath("plan-undo.png") });
 
     expect(executeCalled).toBe(true);
     expect(undoCalled).toBe(true);
@@ -106,7 +106,7 @@ test.describe("Plan card — rendering", () => {
     await injectPlanCard(page, SIMPLE_PLAN);
 
     await expect(page.locator(".plan-overview-summary")).toContainText("Rename the bedroom light");
-    await page.screenshot({ path: "screenshots/plan-overview.png" });
+    await page.screenshot({ path: test.info().outputPath("plan-overview.png") });
   });
 
   test("shows warning for missing entities", async ({ page }) => {
@@ -117,6 +117,6 @@ test.describe("Plan card — rendering", () => {
     });
 
     await expect(page.locator(".plan-warning")).toBeVisible();
-    await page.screenshot({ path: "screenshots/plan-missing-entity.png" });
+    await page.screenshot({ path: test.info().outputPath("plan-missing-entity.png") });
   });
 });

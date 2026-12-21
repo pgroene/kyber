@@ -2,20 +2,21 @@
  * Feature screenshots — comprehensive visual documentation of the Kyber panel.
  *
  * Each test navigates to a specific UI state and saves a full-viewport screenshot
- * to screenshots/features/. Run with:
+ * to the output folder of that test (see below). Run with:
  *
  *   docker exec kyber-ha sh -c "cd /config/www/kyber && \
  *     PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium-browser npm run test:ui -- \
  *     --grep screenshots"
  *
- * Screenshots are saved to: www/kyber/screenshots/features/
+ * Screenshots are saved to the output folder of each test, a subfolder of the
+ * outputDir of playwright.config.js, named after the spec and the test.
  */
 
 import { test, expect } from "@playwright/test";
 import { gotoHarness, injectPlanCard, injectCommandCard, sendMessage } from "./helpers.js";
 import path from "path";
 
-const S = (name) => `screenshots/features/${name}.png`;
+const S = (name) => test.info().outputPath(`${name}.png`);
 
 // Common stubs shared across tests
 async function stubLovelace(page) {

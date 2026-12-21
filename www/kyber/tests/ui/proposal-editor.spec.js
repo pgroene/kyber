@@ -48,7 +48,7 @@ test("open in editor shows the proposal unsaved and Save writes it", async ({ pa
   await expect(editorText).toContainText("condition: []");
   await expect(page.locator("#btn-save")).toBeEnabled();
   await expect(page.locator(".automation-edit-card .ae-btn-apply")).toBeDisabled();
-  await page.screenshot({ path: "screenshots/proposal-open-in-editor.png" });
+  await page.screenshot({ path: test.info().outputPath("proposal-open-in-editor.png") });
 
   await page.locator("#btn-save").click();
   await expect.poll(() => saved).not.toBeNull();

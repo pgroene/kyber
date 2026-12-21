@@ -13,6 +13,6 @@ test.describe("Debug bug report dialog", () => {
     await expect(page.locator("#br-include-bundle")).not.toBeChecked();
     await expect(page.locator(".bug-report-bundle-name")).toContainText("kyber-debug-req-123.zip");
 
-    await page.screenshot({ path: "screenshots/debug-bug-report-dialog.png" });
+    await page.screenshot({ path: test.info().outputPath("debug-bug-report-dialog.png") });
   });
 });

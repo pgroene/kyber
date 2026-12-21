@@ -43,6 +43,6 @@ for (const [name, vars] of Object.entries(THEMES)) {
     }, vars);
     const rgb = (s) => s.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number);
     expect(contrast(rgb(colors.text), rgb(colors.bg))).toBeGreaterThanOrEqual(4.5);
-    await page.screenshot({ path: `screenshots/tool-preview-${name}.png` });
+    await page.screenshot({ path: test.info().outputPath(`tool-preview-${name}.png`) });
   });
 }

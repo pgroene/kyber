@@ -126,7 +126,7 @@ test.describe("Script Simulator", () => {
   test("clicking Test tab shows sim-pane with Script Simulator title", async ({ page }) => {
     await openTestTab(page);
     await expect(page.locator("#sim-pane")).toContainText("Script Simulator");
-    await page.screenshot({ path: "screenshots/script-sim-open.png" });
+    await page.screenshot({ path: test.info().outputPath("script-sim-open.png") });
   });
 
   test("script sim shows SEQUENCE section (not TRIGGERS)", async ({ page }) => {
@@ -159,7 +159,7 @@ test.describe("Script Simulator", () => {
     for (let i = 0; i < count; i++) {
       await expect(nodes.nth(i)).toHaveClass(/sim-pass/);
     }
-    await page.screenshot({ path: "screenshots/script-sim-pass.png" });
+    await page.screenshot({ path: test.info().outputPath("script-sim-pass.png") });
   });
 
   test("Run button result badge shows Script executed", async ({ page }) => {
@@ -174,7 +174,7 @@ test.describe("Script Simulator", () => {
     await expect(page.locator("#sim-mock-panel")).toBeVisible();
     await expect(page.locator("#sim-mock-rows")).toContainText("Brightness");
     await expect(page.locator("#sim-mock-rows")).toContainText("Room");
-    await page.screenshot({ path: "screenshots/script-sim-fields.png" });
+    await page.screenshot({ path: test.info().outputPath("script-sim-fields.png") });
   });
 
   test("script field input persists value on change", async ({ page }) => {
@@ -209,13 +209,13 @@ test.describe("Blueprint Simulator", () => {
 
   test("test tab is visible for blueprint editor", async ({ page }) => {
     await expect(page.locator("#btn-tab-test")).toBeVisible();
-    await page.screenshot({ path: "screenshots/blueprint-sim-tab-visible.png" });
+    await page.screenshot({ path: test.info().outputPath("blueprint-sim-tab-visible.png") });
   });
 
   test("clicking Test tab shows Blueprint Simulator title", async ({ page }) => {
     await openTestTab(page);
     await expect(page.locator("#sim-pane")).toContainText("Blueprint Simulator");
-    await page.screenshot({ path: "screenshots/blueprint-sim-open.png" });
+    await page.screenshot({ path: test.info().outputPath("blueprint-sim-open.png") });
   });
 
   test("blueprint sim shows TRIGGERS section", async ({ page }) => {
@@ -247,7 +247,7 @@ test.describe("Blueprint Simulator", () => {
     await expect(page.locator("#sim-mock-rows")).toContainText("Motion Sensor");
     await expect(page.locator("#sim-mock-rows")).toContainText("Light");
     await expect(page.locator("#sim-mock-rows")).toContainText("Wait time");
-    await page.screenshot({ path: "screenshots/blueprint-sim-inputs.png" });
+    await page.screenshot({ path: test.info().outputPath("blueprint-sim-inputs.png") });
   });
 
   test("blueprint input default value is pre-filled", async ({ page }) => {
@@ -263,7 +263,7 @@ test.describe("Blueprint Simulator", () => {
     const trigNode = page.locator(".sim-node-trigger");
     await trigNode.click();
     await expect(trigNode).toHaveClass(/sim-fired/);
-    await page.screenshot({ path: "screenshots/blueprint-sim-trigger-fired.png" });
+    await page.screenshot({ path: test.info().outputPath("blueprint-sim-trigger-fired.png") });
   });
 
   test("run button marks actions sim-pass when trigger is fired", async ({ page }) => {
@@ -278,7 +278,7 @@ test.describe("Blueprint Simulator", () => {
     for (let i = 0; i < count; i++) {
       await expect(actionNodes.nth(i)).toHaveClass(/sim-pass/);
     }
-    await page.screenshot({ path: "screenshots/blueprint-sim-run-pass.png" });
+    await page.screenshot({ path: test.info().outputPath("blueprint-sim-run-pass.png") });
   });
 
   test("result badge shows Would trigger for blueprints", async ({ page }) => {
@@ -345,6 +345,6 @@ test.describe("AI-driven simulation — scripts", () => {
     await expect(page.locator(".ae-tester").first()).toBeVisible({ timeout: 3000 });
     await expect(page.locator(".sim-result-badge").first()).toBeVisible({ timeout: 3000 });
     await expect(page.locator(".sim-result-badge").first()).toContainText("Script executed");
-    await page.screenshot({ path: "screenshots/script-sim-ai-run.png" });
+    await page.screenshot({ path: test.info().outputPath("script-sim-ai-run.png") });
   });
 });

@@ -71,7 +71,7 @@ test("reply cards and suggestions are rebuilt after a reload", async ({ page }) 
   await expect(card).toHaveCount(1);
   await expect(card.locator(".restored-card-note")).toBeVisible();
   await expect(card.locator(".btn-execute")).toBeEnabled();
-  await page.screenshot({ path: "screenshots/chat-reload-cards-restored.png" });
+  await page.screenshot({ path: test.info().outputPath("chat-reload-cards-restored.png") });
 
   // ── execute the restored plan, reload again: it stays locked ──
   await card.locator(".btn-execute").click();
@@ -83,5 +83,5 @@ test("reply cards and suggestions are rebuilt after a reload", async ({ page }) 
   const lockedBtn = page.locator("kyber-panel >> css=.plan-card .btn-execute");
   await expect(lockedBtn).toBeDisabled();
   await expect(lockedBtn).toContainText("Already executed");
-  await page.screenshot({ path: "screenshots/chat-reload-cards-done.png" });
+  await page.screenshot({ path: test.info().outputPath("chat-reload-cards-done.png") });
 });

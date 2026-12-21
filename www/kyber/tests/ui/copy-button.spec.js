@@ -66,7 +66,7 @@ test.describe("Copy button — chat messages", () => {
     // User bubble should have a copy button
     const userWrap = page.locator(".chat-message-wrap.user").last();
     await expect(userWrap.locator(".chat-copy-btn")).toBeVisible();
-    await page.screenshot({ path: "screenshots/copy-btn-user.png" });
+    await page.screenshot({ path: test.info().outputPath("copy-btn-user.png") });
   });
 
   test("copy button is present on assistant message", async ({ page }) => {
@@ -77,7 +77,7 @@ test.describe("Copy button — chat messages", () => {
 
     const assistantWrap = page.locator(".chat-message-wrap.assistant").last();
     await expect(assistantWrap.locator(".chat-copy-btn")).toBeVisible();
-    await page.screenshot({ path: "screenshots/copy-btn-assistant.png" });
+    await page.screenshot({ path: test.info().outputPath("copy-btn-assistant.png") });
   });
 
   test("clicking copy button shows ✓ feedback and resets (clipboard available)", async ({ page }) => {
@@ -94,7 +94,7 @@ test.describe("Copy button — chat messages", () => {
 
     // Clipboard should have been written (mock or real API)
     // Just verify visual success feedback is correct
-    await page.screenshot({ path: "screenshots/copy-btn-success.png" });
+    await page.screenshot({ path: test.info().outputPath("copy-btn-success.png") });
   });
 
   test("copy button fallback works when navigator.clipboard is undefined (HTTP)", async ({ page }) => {
@@ -128,7 +128,7 @@ test.describe("Copy button — chat messages", () => {
     const btnText = await copyBtn.textContent();
     expect(["✓", "✗", "📋"]).toContain(btnText);
 
-    await page.screenshot({ path: "screenshots/copy-btn-fallback.png" });
+    await page.screenshot({ path: test.info().outputPath("copy-btn-fallback.png") });
   });
 
   test("copy button shows ✗ feedback when clipboard write fails", async ({ page }) => {
@@ -146,7 +146,7 @@ test.describe("Copy button — chat messages", () => {
     // Should reset back to 📋
     await expect(copyBtn).toHaveText("📋", { timeout: 3000 });
 
-    await page.screenshot({ path: "screenshots/copy-btn-fail.png" });
+    await page.screenshot({ path: test.info().outputPath("copy-btn-fail.png") });
   });
 });
 
@@ -181,7 +181,7 @@ test.describe("Copy button — rendered AI messages (aiCopyBtn)", () => {
     await expect(aiCopyBtn).toHaveText("✓", { timeout: 1000 });
     await expect(aiCopyBtn).toHaveText("📋", { timeout: 3000 });
 
-    await page.screenshot({ path: "screenshots/copy-btn-ai-message.png" });
+    await page.screenshot({ path: test.info().outputPath("copy-btn-ai-message.png") });
   });
 
   test("AI copy button fallback works when navigator.clipboard is undefined", async ({ page }) => {
@@ -223,6 +223,6 @@ test.describe("Copy button — rendered AI messages (aiCopyBtn)", () => {
     const execCalled = await page.evaluate(() => window.__execCommandCalled);
     expect(execCalled).toBe(true);
 
-    await page.screenshot({ path: "screenshots/copy-btn-ai-fallback.png" });
+    await page.screenshot({ path: test.info().outputPath("copy-btn-ai-fallback.png") });
   });
 });

@@ -76,7 +76,7 @@ test.describe("Edit automation card — default view", () => {
     await expect(card.locator(".ae-summary")).toContainText("Trigger tijd gewijzigd");
     await expect(card.locator(".ae-changes li")).toContainText("07:30 → 07:00");
 
-    await page.screenshot({ path: "screenshots/automation-edit-default.png" });
+    await page.screenshot({ path: test.info().outputPath("automation-edit-default.png") });
   });
 
   test("sections are hidden by default", async ({ page }) => {
@@ -113,7 +113,7 @@ test.describe("Edit automation card — expand", () => {
     const rowCount = await sections.locator(".ae-row").count();
     expect(rowCount).toBeGreaterThan(0);
 
-    await page.screenshot({ path: "screenshots/automation-edit-expanded.png" });
+    await page.screenshot({ path: test.info().outputPath("automation-edit-expanded.png") });
   });
 
   test("expand shows test button", async ({ page }) => {
@@ -186,7 +186,7 @@ test.describe("Edit automation card — delete row", () => {
 
     await expect(page.locator('.ae-rows[data-section="action"] .ae-row')).toHaveCount(countBefore - 1);
 
-    await page.screenshot({ path: "screenshots/automation-edit-delete-row.png" });
+    await page.screenshot({ path: test.info().outputPath("automation-edit-delete-row.png") });
   });
 
   test("delete row updates YAML preview", async ({ page }) => {
@@ -229,7 +229,7 @@ test.describe("Edit automation card — apply", () => {
     expect(capturedBody).not.toBeNull();
     expect(capturedBody.id).toBe("1234567890");
 
-    await page.screenshot({ path: "screenshots/automation-edit-applied.png" });
+    await page.screenshot({ path: test.info().outputPath("automation-edit-applied.png") });
   });
 
   test("apply shows error on API failure", async ({ page }) => {
@@ -286,7 +286,7 @@ test.describe("Create automation card", () => {
     await expect(page.locator(".automation-edit-card .ae-title").first()).toContainText("Espresso weekdays");
     await expect(page.locator(".automation-edit-card .ae-summary").first()).toContainText("Zet espresso aan");
 
-    await page.screenshot({ path: "screenshots/automation-create-card.png" });
+    await page.screenshot({ path: test.info().outputPath("automation-create-card.png") });
   });
 
   test("expand shows trigger and action rows", async ({ page }) => {
@@ -310,7 +310,7 @@ test.describe("Create automation card", () => {
     await expect(page.locator(".ae-btn-apply").first()).toContainText("✓ Created", { timeout: 5000 });
     expect(capturedPath).toMatch(/\/api\/config\/automation\/config\/\d+$/);
 
-    await page.screenshot({ path: "screenshots/automation-created.png" });
+    await page.screenshot({ path: test.info().outputPath("automation-created.png") });
   });
 });
 
@@ -332,7 +332,7 @@ test.describe("Automation tester", () => {
     await expect(page.locator(".ae-tester").first()).toBeVisible();
     await expect(page.locator(".sim-result-badge").first()).toBeVisible();
 
-    await page.screenshot({ path: "screenshots/automation-tester.png" });
+    await page.screenshot({ path: test.info().outputPath("automation-tester.png") });
   });
 
   test("tester shows triggers section", async ({ page }) => {
@@ -405,7 +405,7 @@ test.describe("run_simulation plan block", () => {
     await expect(page.locator(".ae-tester").first()).toBeVisible({ timeout: 3000 });
     await expect(page.locator(".sim-result-badge").first()).toBeVisible({ timeout: 3000 });
 
-    await page.screenshot({ path: "screenshots/automation-run-simulation.png" });
+    await page.screenshot({ path: test.info().outputPath("automation-run-simulation.png") });
   });
 });
 
@@ -439,7 +439,7 @@ test.describe("Edit automation card — editing", () => {
     await expect(row.locator(".ae-row-delete svg")).toBeVisible();
     await page.locator('.ae-rows[data-section="action"] .ae-row').nth(1).locator(".ae-row-delete").hover();
 
-    await page.screenshot({ path: "screenshots/automation-edit-row-expanded.png" });
+    await page.screenshot({ path: test.info().outputPath("automation-edit-row-expanded.png") });
   });
 
   test("open in editor locks Apply on the card", async ({ page }) => {

@@ -127,7 +127,7 @@ test.describe("Correction micro-agent flow", () => {
       "✅ Done",
       { timeout: 5000 }
     );
-    await page.screenshot({ path: "screenshots/correction-success-baseline.png" });
+    await page.screenshot({ path: test.info().outputPath("correction-success-baseline.png") });
   });
 
   // ── Failure + correction ───────────────────────────────────────────────────
@@ -154,7 +154,7 @@ test.describe("Correction micro-agent flow", () => {
       /1 action failed/,
       { timeout: 5000 }
     );
-    await page.screenshot({ path: "screenshots/correction-failure-shown.png" });
+    await page.screenshot({ path: test.info().outputPath("correction-failure-shown.png") });
   });
 
   test("adds [FAILED] to chat history on failure", async ({ page }) => {
@@ -186,7 +186,7 @@ test.describe("Correction micro-agent flow", () => {
     });
     expect(historyContainsFailed).toBe(true);
 
-    await page.screenshot({ path: "screenshots/correction-failed-in-history.png" });
+    await page.screenshot({ path: test.info().outputPath("correction-failed-in-history.png") });
   });
 
   test("shows correction success after re-execution", async ({ page }) => {
@@ -210,7 +210,7 @@ test.describe("Correction micro-agent flow", () => {
       "Corrected",
       { timeout: 8000 }
     );
-    await page.screenshot({ path: "screenshots/correction-corrected-applied.png" });
+    await page.screenshot({ path: test.info().outputPath("correction-corrected-applied.png") });
   });
 
   test("adds [🔧 CORRECTION] to chat history on successful correction", async ({ page }) => {
@@ -243,7 +243,7 @@ test.describe("Correction micro-agent flow", () => {
     });
     expect(historyHasCorrection).toBe(true);
 
-    await page.screenshot({ path: "screenshots/correction-in-history.png" });
+    await page.screenshot({ path: test.info().outputPath("correction-in-history.png") });
   });
 
   // ── Toast notification ─────────────────────────────────────────────────────
@@ -269,7 +269,7 @@ test.describe("Correction micro-agent flow", () => {
     await expect(toastLocator).toBeVisible({ timeout: 6000 });
     await expect(toastLocator).toContainText("🧠");
 
-    await page.screenshot({ path: "screenshots/correction-toast.png" });
+    await page.screenshot({ path: test.info().outputPath("correction-toast.png") });
   });
 
   // ── No correction when not in response ────────────────────────────────────
@@ -288,7 +288,7 @@ test.describe("Correction micro-agent flow", () => {
     const toastVisible = await page.locator(".kyber-toast").isVisible().catch(() => false);
     expect(toastVisible).toBe(false);
 
-    await page.screenshot({ path: "screenshots/correction-no-correction-shown.png" });
+    await page.screenshot({ path: test.info().outputPath("correction-no-correction-shown.png") });
   });
 
   // ── Approval queue auto-popup ──────────────────────────────────────────────
@@ -319,6 +319,6 @@ test.describe("Correction micro-agent flow", () => {
       { timeout: 5000 }
     );
 
-    await page.screenshot({ path: "screenshots/correction-approval-required.png" });
+    await page.screenshot({ path: test.info().outputPath("correction-approval-required.png") });
   });
 });

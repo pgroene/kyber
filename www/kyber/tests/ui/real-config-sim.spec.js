@@ -231,7 +231,7 @@ test.describe("Real automation — Toggle lamp (1T 0C 1A)", () => {
   test("clicking trigger fires it (sim-fired class)", async ({ page }) => {
     await page.locator(".sim-node-trigger").click();
     await expect(page.locator(".sim-node-trigger")).toHaveClass(/sim-fired/);
-    await page.screenshot({ path: "screenshots/real-auto-toggle-fired.png" });
+    await page.screenshot({ path: test.info().outputPath("real-auto-toggle-fired.png") });
   });
 
   test("run after firing trigger → action gets sim-pass", async ({ page }) => {
@@ -239,14 +239,14 @@ test.describe("Real automation — Toggle lamp (1T 0C 1A)", () => {
     await page.locator("#sim-run-btn").click();
     await expect(page.locator(".sim-node-action")).toHaveClass(/sim-pass/);
     await expect(page.locator("#sim-result-badge")).toContainText("Would run");
-    await page.screenshot({ path: "screenshots/real-auto-toggle-pass.png" });
+    await page.screenshot({ path: test.info().outputPath("real-auto-toggle-pass.png") });
   });
 
   test("run WITHOUT firing trigger → action gets sim-skip", async ({ page }) => {
     await page.locator("#sim-run-btn").click();
     // device trigger can't be evaluated → result is unknown → action skipped
     await expect(page.locator("#sim-result-badge")).toContainText("Would NOT run");
-    await page.screenshot({ path: "screenshots/real-auto-toggle-skip.png" });
+    await page.screenshot({ path: test.info().outputPath("real-auto-toggle-skip.png") });
   });
 });
 
@@ -260,7 +260,7 @@ test.describe("Real automation — Toggle Bed (2T 0C 1A)", () => {
 
   test("renders 2 trigger nodes", async ({ page }) => {
     await expect(page.locator(".sim-node-trigger")).toHaveCount(2);
-    await page.screenshot({ path: "screenshots/real-auto-bed-2-triggers.png" });
+    await page.screenshot({ path: test.info().outputPath("real-auto-bed-2-triggers.png") });
   });
 
   test("renders 1 action node", async ({ page }) => {
@@ -298,7 +298,7 @@ test.describe("Real automation — Toggle Bed (2T 0C 1A)", () => {
     await page.locator("#sim-run-btn").click();
     await expect(page.locator(".sim-node-action")).toHaveClass(/sim-pass/);
     await expect(page.locator("#sim-result-badge")).toContainText("Would run");
-    await page.screenshot({ path: "screenshots/real-auto-bed-run-pass.png" });
+    await page.screenshot({ path: test.info().outputPath("real-auto-bed-run-pass.png") });
   });
 });
 
@@ -314,7 +314,7 @@ test.describe("Real automation — Wake up (1T 2C 1A)", () => {
     await expect(page.locator(".sim-node-trigger")).toHaveCount(1);
     await expect(page.locator(".sim-node-condition")).toHaveCount(2);
     await expect(page.locator(".sim-node-action")).toHaveCount(1);
-    await page.screenshot({ path: "screenshots/real-auto-wakeup-nodes.png" });
+    await page.screenshot({ path: test.info().outputPath("real-auto-wakeup-nodes.png") });
   });
 
   test("TRIGGERS → CONDITIONS → ACTIONS section arrows present", async ({ page }) => {
@@ -343,7 +343,7 @@ test.describe("Real automation — Wake up (1T 2C 1A)", () => {
       const cls = await condNodes.nth(i).getAttribute("class");
       expect(cls).toMatch(/sim-pass|sim-fail|sim-skip/);
     }
-    await page.screenshot({ path: "screenshots/real-auto-wakeup-run.png" });
+    await page.screenshot({ path: test.info().outputPath("real-auto-wakeup-run.png") });
   });
 
   test("condition nodes with live entity show them in mock panel", async ({ page }) => {
@@ -360,7 +360,7 @@ test.describe("Real automation — Wake up (1T 2C 1A)", () => {
     await page.locator("#sim-run-btn").click();
     // State condition (on=on) should now pass
     await expect(page.locator(".sim-node-condition").nth(1)).toHaveClass(/sim-pass/);
-    await page.screenshot({ path: "screenshots/real-auto-wakeup-override.png" });
+    await page.screenshot({ path: test.info().outputPath("real-auto-wakeup-override.png") });
   });
 });
 
@@ -374,7 +374,7 @@ test.describe("Real automation — Sunrise off (sun trigger)", () => {
 
   test("renders sun trigger node with sun icon", async ({ page }) => {
     await expect(page.locator(".sim-node-trigger")).toContainText("Sun");
-    await page.screenshot({ path: "screenshots/real-auto-sunrise-trigger.png" });
+    await page.screenshot({ path: test.info().outputPath("real-auto-sunrise-trigger.png") });
   });
 
   test("renders 1 action node", async ({ page }) => {
@@ -392,7 +392,7 @@ test.describe("Real automation — Weather switch (5T 1C 1A)", () => {
 
   test("renders 5 trigger nodes", async ({ page }) => {
     await expect(page.locator(".sim-node-trigger")).toHaveCount(5);
-    await page.screenshot({ path: "screenshots/real-auto-weather-5-triggers.png" });
+    await page.screenshot({ path: test.info().outputPath("real-auto-weather-5-triggers.png") });
   });
 
   test("renders 1 condition node", async ({ page }) => {
@@ -412,7 +412,7 @@ test.describe("Real automation — Weather switch (5T 1C 1A)", () => {
     }
     const firedCount = await page.locator(".sim-node-trigger.sim-fired").count();
     expect(firedCount).toBe(5);
-    await page.screenshot({ path: "screenshots/real-auto-weather-all-fired.png" });
+    await page.screenshot({ path: test.info().outputPath("real-auto-weather-all-fired.png") });
   });
 
   test("run with all triggers fired → result badge present", async ({ page }) => {
@@ -440,7 +440,7 @@ test.describe("Real script — Kitchen lights on (1 repeat step)", () => {
     const labels = await page.locator(".sim-section-label").allTextContents();
     expect(labels.some((l) => l.includes("SEQUENCE"))).toBe(true);
     expect(labels.some((l) => l.includes("TRIGGER"))).toBe(false);
-    await page.screenshot({ path: "screenshots/real-script-kitchen-sequence.png" });
+    await page.screenshot({ path: test.info().outputPath("real-script-kitchen-sequence.png") });
   });
 
   test("renders 1 action node (repeat)", async ({ page }) => {
@@ -464,7 +464,7 @@ test.describe("Real script — signal_zitkamer (4 sequence steps)", () => {
 
   test("renders 4 sequence nodes", async ({ page }) => {
     await expect(page.locator(".sim-node-action")).toHaveCount(4);
-    await page.screenshot({ path: "screenshots/real-script-signal-4-nodes.png" });
+    await page.screenshot({ path: test.info().outputPath("real-script-signal-4-nodes.png") });
   });
 
   test("nodes describe if-then, light.turn_on, delay, light.turn_off", async ({ page }) => {
@@ -497,7 +497,7 @@ test.describe("Real script — Vacuum queue manager (2 sequence steps)", () => {
 
   test("renders 2 sequence nodes", async ({ page }) => {
     await expect(page.locator(".sim-node-action")).toHaveCount(2);
-    await page.screenshot({ path: "screenshots/real-script-vacuum-nodes.png" });
+    await page.screenshot({ path: test.info().outputPath("real-script-vacuum-nodes.png") });
   });
 
   test("first node is Set variables, second is Choose", async ({ page }) => {
@@ -519,7 +519,7 @@ test.describe("Real blueprint — motion_light (3 inputs, 1T, 4A)", () => {
 
   test("shows Blueprint Simulator title", async ({ page }) => {
     await expect(page.locator(".sim-toolbar-title")).toContainText("Blueprint Simulator");
-    await page.screenshot({ path: "screenshots/real-bp-motion-light-title.png" });
+    await page.screenshot({ path: test.info().outputPath("real-bp-motion-light-title.png") });
   });
 
   test("renders 3 blueprint input fields in mock panel", async ({ page }) => {
@@ -539,7 +539,7 @@ test.describe("Real blueprint — motion_light (3 inputs, 1T, 4A)", () => {
 
   test("renders 4 action nodes", async ({ page }) => {
     await expect(page.locator(".sim-node-action")).toHaveCount(4);
-    await page.screenshot({ path: "screenshots/real-bp-motion-light-nodes.png" });
+    await page.screenshot({ path: test.info().outputPath("real-bp-motion-light-nodes.png") });
   });
 
   test("action nodes: turn_on, wait_for_trigger, delay, turn_off", async ({ page }) => {
@@ -560,7 +560,7 @@ test.describe("Real blueprint — motion_light (3 inputs, 1T, 4A)", () => {
     await page.locator("#sim-run-btn").click();
     await expect(page.locator("#sim-result-badge")).toContainText("Would trigger");
     await expect(page.locator(".sim-node-trigger")).toHaveClass(/sim-pass/);
-    await page.screenshot({ path: "screenshots/real-bp-motion-light-run.png" });
+    await page.screenshot({ path: test.info().outputPath("real-bp-motion-light-run.png") });
   });
 
   test("can override motion_sensor input field", async ({ page }) => {
@@ -581,12 +581,12 @@ test.describe("Real blueprint — motion_timer (10 inputs, 6T, 1C, 1A)", () => {
   test("renders 10 blueprint input fields", async ({ page }) => {
     const inputs = page.locator(".sim-blueprint-input");
     await expect(inputs).toHaveCount(10);
-    await page.screenshot({ path: "screenshots/real-bp-motion-timer-inputs.png" });
+    await page.screenshot({ path: test.info().outputPath("real-bp-motion-timer-inputs.png") });
   });
 
   test("renders 6 trigger nodes", async ({ page }) => {
     await expect(page.locator(".sim-node-trigger")).toHaveCount(6);
-    await page.screenshot({ path: "screenshots/real-bp-motion-timer-6-triggers.png" });
+    await page.screenshot({ path: test.info().outputPath("real-bp-motion-timer-6-triggers.png") });
   });
 
   test("renders 1 condition node", async ({ page }) => {
@@ -611,7 +611,7 @@ test.describe("Real blueprint — motion_timer (10 inputs, 6T, 1C, 1A)", () => {
       await triggers.nth(i).click();
       await expect(triggers.nth(i)).not.toHaveClass(/sim-fired/);
     }
-    await page.screenshot({ path: "screenshots/real-bp-motion-timer-nav.png" });
+    await page.screenshot({ path: test.info().outputPath("real-bp-motion-timer-nav.png") });
   });
 
   test("light_level_primary default 200 is pre-filled", async ({ page }) => {
@@ -624,7 +624,7 @@ test.describe("Real blueprint — motion_timer (10 inputs, 6T, 1C, 1A)", () => {
     await page.locator("#sim-run-btn").click();
     await expect(page.locator("#sim-result-badge")).toBeVisible();
     await expect(page.locator("#sim-result-badge")).toContainText("Would");
-    await page.screenshot({ path: "screenshots/real-bp-motion-timer-run.png" });
+    await page.screenshot({ path: test.info().outputPath("real-bp-motion-timer-run.png") });
   });
 });
 
@@ -645,12 +645,12 @@ test.describe("Real blueprint — vacuum script (3 inputs, 6 sequence steps)", (
     await expect(page.locator("#sim-mock-rows")).toContainText("Vacuum");
     await expect(page.locator("#sim-mock-rows")).toContainText("Room");
     await expect(page.locator("#sim-mock-rows")).toContainText("Current room");
-    await page.screenshot({ path: "screenshots/real-bp-vacuum-inputs.png" });
+    await page.screenshot({ path: test.info().outputPath("real-bp-vacuum-inputs.png") });
   });
 
   test("renders 6 action nodes in sequence", async ({ page }) => {
     await expect(page.locator(".sim-node-action")).toHaveCount(6);
-    await page.screenshot({ path: "screenshots/real-bp-vacuum-6-nodes.png" });
+    await page.screenshot({ path: test.info().outputPath("real-bp-vacuum-6-nodes.png") });
   });
 
   test("nodes include condition, send_command, delay, not-condition, set_value, script", async ({ page }) => {

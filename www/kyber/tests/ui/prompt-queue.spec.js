@@ -45,7 +45,7 @@ test.describe("Prompt queue", () => {
     await expect(page.locator(".queued-prompt")).toHaveCount(2);
     await expect(page.locator(".prompt-queue-hint")).toBeVisible();
     await expect(input).toHaveValue("");
-    await page.screenshot({ path: "screenshots/features/prompt-queue-waiting.png" });
+    await page.screenshot({ path: test.info().outputPath("prompt-queue-waiting.png") });
 
     calls[0].release("Kitchen light is on.");
     await expect.poll(() => calls.length).toBe(2);
@@ -59,7 +59,7 @@ test.describe("Prompt queue", () => {
 
     calls[1].release("Hallway is on at 40%.");
     await expect(page.locator(".chat-message.assistant").last()).toContainText("Hallway is on at 40%.");
-    await page.screenshot({ path: "screenshots/features/prompt-queue-sent.png" });
+    await page.screenshot({ path: test.info().outputPath("prompt-queue-sent.png") });
   });
 
   test("Esc cancels the answer and puts the queued prompt back into the input", async ({ page }) => {
