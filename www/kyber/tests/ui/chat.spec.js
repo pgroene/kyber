@@ -9,7 +9,7 @@ test.describe("Chat — send button and AI response", () => {
   test("send button is visible and prompt input is present", async ({ page }) => {
     await expect(page.locator("#btn-ask")).toBeVisible();
     await expect(page.locator("#prompt-input")).toBeVisible();
-    await page.screenshot({ path: "screenshots/chat-initial.png" });
+    await page.screenshot({ path: test.info().outputPath("chat-initial.png") });
   });
 
   test("typing a message and sending shows a user bubble", async ({ page }) => {
@@ -30,7 +30,7 @@ test.describe("Chat — send button and AI response", () => {
     // User bubble should appear
     await expect(page.locator(".chat-message.user").last()).toContainText("Turn off bedroom light");
 
-    await page.screenshot({ path: "screenshots/chat-user-bubble.png" });
+    await page.screenshot({ path: test.info().outputPath("chat-user-bubble.png") });
   });
 
   test("AI response appears as assistant bubble", async ({ page }) => {
@@ -53,7 +53,7 @@ test.describe("Chat — send button and AI response", () => {
       { timeout: 8_000 }
     );
 
-    await page.screenshot({ path: "screenshots/chat-ai-response.png" });
+    await page.screenshot({ path: test.info().outputPath("chat-ai-response.png") });
   });
 
   test("plan card appears when AI responds with a plan", async ({ page }) => {
@@ -82,7 +82,7 @@ test.describe("Chat — send button and AI response", () => {
     await expect(page.locator(".plan-card")).toBeVisible({ timeout: 8_000 });
     await expect(page.locator(".btn-execute")).toBeVisible();
 
-    await page.screenshot({ path: "screenshots/chat-plan-card.png" });
+    await page.screenshot({ path: test.info().outputPath("chat-plan-card.png") });
   });
 
   test("clear history button resets restored chat history", async ({ page }) => {
@@ -117,6 +117,6 @@ test.describe("Chat — send button and AI response", () => {
     await expect(page.locator(".chat-message.user")).toHaveCount(0);
     await expect(page.locator(".chat-message.assistant").first()).toContainText("Hi! Ask me anything about your smart home");
 
-    await page.screenshot({ path: "screenshots/chat-clear-history.png" });
+    await page.screenshot({ path: test.info().outputPath("chat-clear-history.png") });
   });
 });

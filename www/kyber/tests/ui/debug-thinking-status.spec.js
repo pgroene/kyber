@@ -31,7 +31,7 @@ test.describe("Debug status: thinking check", () => {
     await expect(hint).toBeVisible();
     await expect(hint).toContainText("ai_task.qwen answered without thinking");
     await expect(hint).toContainText("enable_thinking = true under 'Chat Template Arguments'");
-    await page.screenshot({ path: "screenshots/debug-thinking-mismatch.png" });
+    await page.screenshot({ path: test.info().outputPath("debug-thinking-mismatch.png") });
   });
 
   test("no chat call yet: no hint", async ({ page }) => {

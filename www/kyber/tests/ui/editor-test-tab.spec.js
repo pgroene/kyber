@@ -67,7 +67,7 @@ test.describe("Editor — Test tab", () => {
 
   test("Test button is visible when automation editor is open", async ({ page }) => {
     await expect(page.locator("#btn-tab-test")).toBeVisible();
-    await page.screenshot({ path: "screenshots/editor-tab-buttons.png" });
+    await page.screenshot({ path: test.info().outputPath("editor-tab-buttons.png") });
   });
 
   test("Test button is not active by default (sim hidden)", async ({ page }) => {
@@ -79,7 +79,7 @@ test.describe("Editor — Test tab", () => {
 
   test("clicking Test button shows sim-pane", async ({ page }) => {
     await openTestTab(page);
-    await page.screenshot({ path: "screenshots/editor-test-tab-open.png" });
+    await page.screenshot({ path: test.info().outputPath("editor-test-tab-open.png") });
   });
 
   test("clicking Test button marks it active", async ({ page }) => {
@@ -92,7 +92,7 @@ test.describe("Editor — Test tab", () => {
     await page.locator("#btn-tab-test").click();
     await expect(page.locator("#sim-pane")).toBeHidden();
     await expect(page.locator("#btn-tab-test")).not.toHaveClass(/active/);
-    await page.screenshot({ path: "screenshots/editor-test-tab-back-to-yaml.png" });
+    await page.screenshot({ path: test.info().outputPath("editor-test-tab-back-to-yaml.png") });
   });
 
   // ── Flow diagram structure ───────────────────────────────────────────────
@@ -103,7 +103,7 @@ test.describe("Editor — Test tab", () => {
     await expect(simPane).toContainText("TRIGGERS");
     await expect(simPane).toContainText("CONDITIONS");
     await expect(simPane).toContainText("ACTIONS");
-    await page.screenshot({ path: "screenshots/editor-test-tab-sections.png" });
+    await page.screenshot({ path: test.info().outputPath("editor-test-tab-sections.png") });
   });
 
   test("sim-node elements are present for each section", async ({ page }) => {
@@ -147,7 +147,7 @@ test.describe("Editor — Test tab", () => {
     const badge = page.locator("#sim-result-badge");
     const text = await badge.textContent();
     expect(text).toMatch(/Would (NOT )?run/);
-    await page.screenshot({ path: "screenshots/editor-test-tab-result.png" });
+    await page.screenshot({ path: test.info().outputPath("editor-test-tab-result.png") });
   });
 
   test("sim-pass and sim-skip classes are applied after run", async ({ page }) => {
@@ -171,7 +171,7 @@ test.describe("Editor — Test tab", () => {
     await trigNode.click();
     await expect(trigNode).toHaveClass(/sim-fired/);
     await expect(trigNode).toHaveClass(/sim-selected/);
-    await page.screenshot({ path: "screenshots/editor-test-tab-trigger-fired.png" });
+    await page.screenshot({ path: test.info().outputPath("editor-test-tab-trigger-fired.png") });
   });
 
   test("clicking fired trigger node again removes sim-fired and sim-selected", async ({ page }) => {
@@ -210,7 +210,7 @@ test.describe("Editor — Test tab", () => {
     // Overrides bar should appear
     await expect(page.locator("#sim-overrides-bar")).toBeVisible();
     await expect(page.locator("#sim-overrides-bar")).toContainText("peter");
-    await page.screenshot({ path: "screenshots/editor-test-tab-override.png" });
+    await page.screenshot({ path: test.info().outputPath("editor-test-tab-override.png") });
   });
 
   test("clicking reset button clears override", async ({ page }) => {
@@ -252,7 +252,7 @@ test.describe("Editor — Test tab", () => {
     await page.locator("#sim-back-btn").click();
     await expect(page.locator("#sim-pane")).toBeHidden();
     await expect(page.locator("#btn-tab-test")).not.toHaveClass(/active/);
-    await page.screenshot({ path: "screenshots/editor-test-tab-back-via-button.png" });
+    await page.screenshot({ path: test.info().outputPath("editor-test-tab-back-via-button.png") });
   });
 
   // ── Close editor reset ───────────────────────────────────────────────────
@@ -296,7 +296,7 @@ test.describe("Editor — Test tab state trigger + condition eval", () => {
     await input.fill("BALANCE");
     await page.locator("#sim-run-btn").click();
     await expect(trigNode).toHaveClass(/sim-pass/);
-    await page.screenshot({ path: "screenshots/editor-test-tab-state-override.png" });
+    await page.screenshot({ path: test.info().outputPath("editor-test-tab-state-override.png") });
   });
 });
 

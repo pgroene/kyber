@@ -114,7 +114,7 @@ test.describe("Chat compaction — UX banner", () => {
     await expect(page.locator(".chat-message.system-compact")).toBeVisible({ timeout: 8_000 });
     await expect(page.locator(".chat-message.system-compact")).toContainText("summarized");
 
-    await page.screenshot({ path: "screenshots/chat-compaction-banner-size.png" });
+    await page.screenshot({ path: test.info().outputPath("chat-compaction-banner-size.png") });
   });
 
   test("compaction banner appears after count trigger fires", async ({ page }) => {
@@ -149,7 +149,7 @@ test.describe("Chat compaction — UX banner", () => {
 
     await expect(page.locator(".chat-message.system-compact")).toBeVisible({ timeout: 8_000 });
 
-    await page.screenshot({ path: "screenshots/chat-compaction-banner-count.png" });
+    await page.screenshot({ path: test.info().outputPath("chat-compaction-banner-count.png") });
   });
 
   test("compaction banner includes the AI-generated summary", async ({ page }) => {
@@ -186,7 +186,7 @@ test.describe("Chat compaction — UX banner", () => {
     const summary = await page.evaluate(() => window.__panel._compactedSummary);
     expect(summary).toContain("Earlier you asked about kitchen lights.");
 
-    await page.screenshot({ path: "screenshots/chat-compaction-summary.png" });
+    await page.screenshot({ path: test.info().outputPath("chat-compaction-summary.png") });
   });
 });
 
@@ -231,7 +231,7 @@ test.describe("Undo button — after plan execution", () => {
     await expect(undoBtn).toContainText("Undo");
     await expect(undoBtn).not.toBeDisabled();
 
-    await page.screenshot({ path: "screenshots/chat-undo-button-after-execute.png" });
+    await page.screenshot({ path: test.info().outputPath("chat-undo-button-after-execute.png") });
   });
 });
 
@@ -266,7 +266,7 @@ test.describe("Undo button — restored from persisted history", () => {
     await expect(undoBtn).toContainText("Undo");
     await expect(undoBtn).not.toBeDisabled();
 
-    await page.screenshot({ path: "screenshots/chat-undo-restored.png" });
+    await page.screenshot({ path: test.info().outputPath("chat-undo-restored.png") });
   });
 
   test("Restored Undo button is greyed-out when entry is already undone", async ({ page }) => {
@@ -292,7 +292,7 @@ test.describe("Undo button — restored from persisted history", () => {
     await expect(undoBtn).toContainText("Undone");
     await expect(undoBtn).toBeDisabled();
 
-    await page.screenshot({ path: "screenshots/chat-undo-already-undone.png" });
+    await page.screenshot({ path: test.info().outputPath("chat-undo-already-undone.png") });
   });
 
   test("No Undo button when history entry is not found (404)", async ({ page }) => {
@@ -312,7 +312,7 @@ test.describe("Undo button — restored from persisted history", () => {
     const undoBtn = page.locator(".chat-message-wrap.assistant .btn-undo");
     await expect(undoBtn).toHaveCount(0);
 
-    await page.screenshot({ path: "screenshots/chat-undo-404.png" });
+    await page.screenshot({ path: test.info().outputPath("chat-undo-404.png") });
   });
 
   test("Clicking restored Undo button calls the undo endpoint and updates button", async ({ page }) => {
@@ -354,6 +354,6 @@ test.describe("Undo button — restored from persisted history", () => {
     await expect(undoBtn).toBeDisabled();
     expect(undoCalled).toBe(true);
 
-    await page.screenshot({ path: "screenshots/chat-undo-clicked.png" });
+    await page.screenshot({ path: test.info().outputPath("chat-undo-clicked.png") });
   });
 });

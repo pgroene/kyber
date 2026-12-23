@@ -43,7 +43,7 @@ test.describe("Autopilot — auto-execute plan card", () => {
     // Auto-execute fires after 2 s; wait up to 6 s for the success result
     await expect(page.locator(".plan-result.success")).toBeVisible({ timeout: 6_000 });
 
-    await page.screenshot({ path: "screenshots/features/autopilot-auto-execute.png" });
+    await page.screenshot({ path: test.info().outputPath("autopilot-auto-execute.png") });
   });
 
   test("plan card does NOT auto-execute when autopilot is off", async ({ page }) => {
@@ -86,7 +86,7 @@ test.describe("Autocomplete — slash commands", () => {
     const list = page.locator("#ac-list");
     await expect(list).not.toBeEmpty({ timeout: 2_000 });
 
-    await page.screenshot({ path: "screenshots/features/autocomplete-slash.png" });
+    await page.screenshot({ path: test.info().outputPath("autocomplete-slash.png") });
   });
 
   test("typing /d filters to dashboard commands", async ({ page }) => {
@@ -105,7 +105,7 @@ test.describe("Autocomplete — slash commands", () => {
       expect(text?.toLowerCase()).toMatch(/^\/d/);
     }
 
-    await page.screenshot({ path: "screenshots/features/autocomplete-filter-d.png" });
+    await page.screenshot({ path: test.info().outputPath("autocomplete-filter-d.png") });
   });
 
   test("pressing ArrowDown selects first item; Enter inserts it", async ({ page }) => {
@@ -125,7 +125,7 @@ test.describe("Autocomplete — slash commands", () => {
     expect(val.length).toBeGreaterThan(1);
     expect(val).toMatch(/^\//);
 
-    await page.screenshot({ path: "screenshots/features/autocomplete-insert.png" });
+    await page.screenshot({ path: test.info().outputPath("autocomplete-insert.png") });
   });
 
   test("Escape closes autocomplete list", async ({ page }) => {
@@ -142,7 +142,7 @@ test.describe("Autocomplete — slash commands", () => {
     const html = await list.innerHTML();
     expect(html.trim()).toBe("");
 
-    await page.screenshot({ path: "screenshots/features/autocomplete-escape.png" });
+    await page.screenshot({ path: test.info().outputPath("autocomplete-escape.png") });
   });
 });
 
@@ -180,7 +180,7 @@ test.describe("Prompt history — shell-style navigation", () => {
     const val = await input.inputValue();
     expect(val).toBe("Turn off fan");
 
-    await page.screenshot({ path: "screenshots/features/prompt-history-up.png" });
+    await page.screenshot({ path: test.info().outputPath("prompt-history-up.png") });
   });
 
   test("ArrowUp twice navigates back two messages", async ({ page }) => {
@@ -209,7 +209,7 @@ test.describe("Prompt history — shell-style navigation", () => {
     const val = await input.inputValue();
     expect(val).toBe("First message");
 
-    await page.screenshot({ path: "screenshots/features/prompt-history-up-twice.png" });
+    await page.screenshot({ path: test.info().outputPath("prompt-history-up-twice.png") });
   });
 
   test("ArrowDown after ArrowUp restores draft", async ({ page }) => {
@@ -275,7 +275,7 @@ test.describe("Chat history — persistence", () => {
       { timeout: 5_000 }
     );
 
-    await page.screenshot({ path: "screenshots/features/history-restored.png" });
+    await page.screenshot({ path: test.info().outputPath("history-restored.png") });
   });
 
   test("panel starts empty when /api/kyber/history returns 404", async ({ page }) => {
@@ -296,7 +296,7 @@ test.describe("Chat history — persistence", () => {
       { timeout: 3_000 }
     );
 
-    await page.screenshot({ path: "screenshots/features/history-empty-on-404.png" });
+    await page.screenshot({ path: test.info().outputPath("history-empty-on-404.png") });
   });
 });
 
@@ -336,7 +336,7 @@ test.describe("YAML block — Apply button", () => {
     await expect(applyBtn).toBeVisible();
     await expect(applyBtn).toContainText("Apply");
 
-    await page.screenshot({ path: "screenshots/features/yaml-block-apply.png" });
+    await page.screenshot({ path: test.info().outputPath("yaml-block-apply.png") });
   });
 
   test("clicking Apply marks button as Applied", async ({ page }) => {
@@ -374,7 +374,7 @@ test.describe("YAML block — Apply button", () => {
     await expect(applyBtn).toContainText(/applied/i, { timeout: 3_000 });
     await expect(applyBtn).toBeDisabled();
 
-    await page.screenshot({ path: "screenshots/features/yaml-block-applied.png" });
+    await page.screenshot({ path: test.info().outputPath("yaml-block-applied.png") });
   });
 });
 
@@ -415,7 +415,7 @@ test.describe("Area suggestion chip", () => {
     await expect(page.locator(".kyber-area-suggestion-chip")).toBeVisible({ timeout: 6_000 });
     await expect(page.locator(".kyber-area-suggestion-chip")).toContainText("Kitchen");
 
-    await page.screenshot({ path: "screenshots/features/area-suggestion-chip.png" });
+    await page.screenshot({ path: test.info().outputPath("area-suggestion-chip.png") });
   });
 
   test("area suggestion chip with applied=true shows assigned state", async ({ page }) => {
@@ -451,7 +451,7 @@ test.describe("Area suggestion chip", () => {
     await expect(page.locator(".kyber-area-suggestion-chip")).toBeVisible({ timeout: 6_000 });
     await expect(page.locator(".kyber-area-suggestion-chip")).toContainText("Assigned");
 
-    await page.screenshot({ path: "screenshots/features/area-suggestion-assigned.png" });
+    await page.screenshot({ path: test.info().outputPath("area-suggestion-assigned.png") });
   });
 });
 
@@ -495,6 +495,6 @@ test.describe("Memory suggestion card — learned_fact", () => {
     // Card shows subject → content from the actions[0] data
     await expect(page.locator(".memory-card")).toContainText("bedroom temp");
 
-    await page.screenshot({ path: "screenshots/features/memory-learned-fact.png" });
+    await page.screenshot({ path: test.info().outputPath("memory-learned-fact.png") });
   });
 });

@@ -587,7 +587,7 @@ test("choose branches are laid out in a row (horizontal)", async ({ page }) => {
   expect(box1).toBeTruthy();
   // In a row layout the y-positions are approximately equal (within 20px)
   expect(Math.abs(box0.y - box1.y)).toBeLessThan(20);
-  await page.screenshot({ path: "screenshots/choose-horizontal.png" });
+  await page.screenshot({ path: test.info().outputPath("choose-horizontal.png") });
 });
 
 /* ── Inactive option opacity ──────────────────────────────────────────────── */
@@ -628,6 +628,6 @@ test("skipped choose branch has readable opacity (>=0.6)", async ({ page }) => {
   await expect(skippedBranch).toBeVisible();
   const opacity = await skippedBranch.evaluate((el) => parseFloat(window.getComputedStyle(el).opacity));
   expect(opacity).toBeGreaterThanOrEqual(0.6);
-  await page.screenshot({ path: "screenshots/choose-skip-opacity.png" });
+  await page.screenshot({ path: test.info().outputPath("choose-skip-opacity.png") });
 });
 

@@ -34,7 +34,7 @@ test.describe("Editor — context breadcrumb", () => {
     await expect(label).toBeVisible();
     await expect(label).toContainText("Morning Lights");
 
-    await page.screenshot({ path: "screenshots/editor-context-automation.png" });
+    await page.screenshot({ path: test.info().outputPath("editor-context-automation.png") });
   });
 
   test("automation editor shows breadcrumb and hides dashboard-only controls", async ({ page }) => {
@@ -57,7 +57,7 @@ test.describe("Editor — context breadcrumb", () => {
     await expect(page.locator("#btn-save")).toHaveAttribute("title", "Save automation");
     await expect(page.locator("#btn-new-dashboard")).toBeHidden();
 
-    await page.screenshot({ path: "screenshots/editor-toolbar-automation.png" });
+    await page.screenshot({ path: test.info().outputPath("editor-toolbar-automation.png") });
   });
 
   test("context label clears when editor is closed", async ({ page }) => {
@@ -79,7 +79,7 @@ test.describe("Editor — context breadcrumb", () => {
     // Label should be hidden again
     await expect(page.locator("#editor-context-label")).not.toBeVisible();
 
-    await page.screenshot({ path: "screenshots/editor-context-closed.png" });
+    await page.screenshot({ path: test.info().outputPath("editor-context-closed.png") });
   });
 
   test("context label shows dashboard name for dashboard editor", async ({ page }) => {
@@ -96,6 +96,6 @@ test.describe("Editor — context breadcrumb", () => {
     await expect(label).toBeVisible();
     await expect(label).toContainText("Overview (default)");
 
-    await page.screenshot({ path: "screenshots/editor-context-dashboard.png" });
+    await page.screenshot({ path: test.info().outputPath("editor-context-dashboard.png") });
   });
 });

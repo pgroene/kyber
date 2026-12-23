@@ -134,6 +134,10 @@ async function showTemplateInspector(page) {
     const pos = panel._editor.state.doc.line(lineIndex + 1).from;
     panel._editor.dispatch({ selection: { anchor: pos }, scrollIntoView: true });
     panel._updateTemplateInspector(lineIndex, yaml, pos);
+    // The dispatch above only moves the cursor; the state under test is set directly.
+    // Drop the debounced inspector update it scheduled, or it fires after
+    // its 250 ms delay (late under load) and re-evaluates the panels for the cursor line.
+    clearTimeout(panel._inspectorDebounce);
   });
 }
 
@@ -146,6 +150,10 @@ async function showEntityListPicker(page) {
     const pos = panel._editor.state.doc.line(lineIndex + 1).from;
     panel._editor.dispatch({ selection: { anchor: pos }, scrollIntoView: true });
     panel._updateEntityListPicker(lineIndex, yaml, pos);
+    // The dispatch above only moves the cursor; the state under test is set directly.
+    // Drop the debounced inspector update it scheduled, or it fires after
+    // its 250 ms delay (late under load) and re-evaluates the panels for the cursor line.
+    clearTimeout(panel._inspectorDebounce);
   });
 }
 
@@ -183,7 +191,7 @@ test.describe("Editor regressions (real CodeMirror)", () => {
     expect(styles.fs).not.toBe("11px");
     expect(styles.ws).toMatch(/pre-wrap|normal/);
 
-    await page.screenshot({ path: "screenshots/ui-template-inspector-regression.png" });
+    await page.screenshot({ path: test.info().outputPath("ui-template-inspector-regression.png") });
   });
 
   test("add-entity panel uses same visual style and close stays closed on same block", async ({ page }) => {
@@ -225,6 +233,27 @@ test.describe("Editor regressions (real CodeMirror)", () => {
       !!window.__panel.shadowRoot.getElementById("entity-list-picker")?.hidden
     )).toBe(true);
 
+    // The real cursor-driven update (debounced) on the same block must keep it closed.
+    // Wait until that update has actually run instead of assuming how long it takes.
+    await page.evaluate(() => {
+      const panel = window.__panel;
+      window.__pickerUpdateRuns = 0;
+      const update = panel._updateEntityListPicker.bind(panel);
+      panel._updateEntityListPicker = (...args) => {
+        window.__pickerUpdateRuns += 1;
+        return update(...args);
+      };
+      const yaml = panel._editor.state.doc.toString();
+      const lines = yaml.split("\n");
+      const lineIndex = lines.findIndex((l) => l.includes("sensor.house_energy_management_mode"));
+      const pos = panel._editor.state.doc.line(lineIndex + 1).from + 1;
+      panel._editor.dispatch({ selection: { anchor: pos } });
+    });
+    await expect.poll(() => page.evaluate(() => window.__pickerUpdateRuns)).toBeGreaterThan(0);
+    expect(await page.evaluate(() =>
+      !!window.__panel.shadowRoot.getElementById("entity-list-picker")?.hidden
+    )).toBe(true);
+
     await page.evaluate(() => {
       const panel = window.__panel;
       const yaml = panel._editor.state.doc.toString();
@@ -243,7 +272,7 @@ test.describe("Editor regressions (real CodeMirror)", () => {
       !window.__panel.shadowRoot.getElementById("entity-list-picker").hidden
     )).toBe(true);
 
-    await page.screenshot({ path: "screenshots/ui-picker-style-close-regression.png" });
+    await page.screenshot({ path: test.info().outputPath("ui-picker-style-close-regression.png") });
   });
 
   test("template and add-entity panels can be moved", async ({ page }) => {
@@ -283,7 +312,7 @@ test.describe("Editor regressions (real CodeMirror)", () => {
     expect(tplMove.movedX + tplMove.movedY).toBeGreaterThan(20);
     expect(pickerMove.movedX + pickerMove.movedY).toBeGreaterThan(20);
 
-    await page.screenshot({ path: "screenshots/ui-panels-draggable-regression.png" });
+    await page.screenshot({ path: test.info().outputPath("ui-panels-draggable-regression.png") });
   });
 
   test("YAML error marker overlay and badge are visible", async ({ page }) => {
@@ -342,7 +371,7 @@ test.describe("Editor regressions (real CodeMirror)", () => {
     expect(after.hidden).toBe(false);
     expect(after.diff).toBeLessThan(12);
 
-    await page.screenshot({ path: "screenshots/ui-yaml-error-marker-regression.png" });
+    await page.screenshot({ path: test.info().outputPath("ui-yaml-error-marker-regression.png") });
   });
 
   test("choose/repeat drilldown stays expanded after clicking nested set_value", async ({ page }) => {
@@ -367,7 +396,7 @@ test.describe("Editor regressions (real CodeMirror)", () => {
     const afterCount = await page.locator(".adg-section.adg-dd").count();
 
     expect(afterCount).toBeGreaterThanOrEqual(beforeCount);
-    await page.screenshot({ path: "screenshots/ui-choose-repeat-drilldown-regression.png" });
+    await page.screenshot({ path: test.info().outputPath("ui-choose-repeat-drilldown-regression.png") });
   });
 });
 
@@ -462,7 +491,7 @@ test.describe("Ghost nodes / diff tracking", () => {
     await expect(restoreBtn).toBeVisible();
     await expect(restoreBtn).toContainText("⟲");
 
-    await page.screenshot({ path: "screenshots/ghost-node-deleted-action.png" });
+    await page.screenshot({ path: test.info().outputPath("ghost-node-deleted-action.png") });
   });
 
   test("adg-dirty indicator appears on modified action", async ({ page }) => {
@@ -501,7 +530,7 @@ test.describe("Ghost nodes / diff tracking", () => {
     const dirtyNode = page.locator(".adg-dirty").first();
     await expect(dirtyNode).toBeVisible();
 
-    await page.screenshot({ path: "screenshots/adg-dirty-indicator.png" });
+    await page.screenshot({ path: test.info().outputPath("adg-dirty-indicator.png") });
   });
 
   test("clicking restore button appends action back to YAML", async ({ page }) => {
@@ -539,7 +568,7 @@ test.describe("Ghost nodes / diff tracking", () => {
     );
     expect(restoredYaml).toContain("notify.mobile");
 
-    await page.screenshot({ path: "screenshots/ghost-node-restored.png" });
+    await page.screenshot({ path: test.info().outputPath("ghost-node-restored.png") });
   });
 });
 
@@ -582,7 +611,7 @@ test.describe("Error bar — position inside editor column", () => {
       expect(barBox.x).toBeGreaterThanOrEqual(editorBox.x - 2);
       expect(barBox.x + barBox.width).toBeLessThanOrEqual(editorBox.x + editorBox.width + 2);
     }
-    await page.screenshot({ path: "screenshots/error-bar-in-editor.png" });
+    await page.screenshot({ path: test.info().outputPath("error-bar-in-editor.png") });
   });
 });
 
